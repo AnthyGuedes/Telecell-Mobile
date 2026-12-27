@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
+import '../regras/dinheiro.dart';
 
 class CadastroOsPage extends StatefulWidget {
   const CadastroOsPage({super.key});
@@ -36,9 +37,16 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   bool _peliculaOk = false;
   bool _capinhaOk = false;
 
+  bool _argumentoLido = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // O Flutter chama este método de novo sempre que uma janela abre ou fecha
+    // por cima. Reler o argumento aí desfazia o tipo que o usuário escolheu.
+    if (_argumentoLido) return;
+    _argumentoLido = true;
+
     // Captura o argumento inicial de Tipo de Registro (OS ou Orçamento)
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is String) {
@@ -194,7 +202,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
         problemaRelatado: drift.Value(problemaCompleto),
         status: drift.Value(_tipoRegistro == 'OS' ? 'Em Manutenção' : 'Pendente'),
         servicoExecutado: _tipoRegistro == 'OS' ? drift.Value(_servicoPrevistoController.text.trim()) : const drift.Value.absent(),
-        valor: _tipoRegistro == 'OS' ? drift.Value(double.tryParse(_valorPrevistoController.text.replaceAll(',', '.')) ?? 0.0) : const drift.Value.absent(),
+        valor: _tipoRegistro == 'OS' ? drift.Value(lerCentavos(_valorPrevistoController.text)! / 100) : const drift.Value.absent(),
       );
 
       try {
@@ -526,8 +534,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
               validator: (v) {
                 if (_tipoRegistro == 'OS') {
                   if (v == null || v.isEmpty) return 'Informe o valor do serviço';
-                  final parse = double.tryParse(v.replaceAll(',', '.'));
-                  if (parse == null || parse < 0) return 'Valor inválido';
+                  if (lerCentavos(v) == null) return valorInvalido;
                 }
                 return null;
               },

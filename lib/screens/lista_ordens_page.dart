@@ -27,6 +27,8 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   bool _carregandoClientes = true;
   String _buscaClienteQuery = '';
 
+  bool _argumentoLido = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +41,11 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // O Flutter chama este método de novo ao voltar de outra tela. Reler o
+    // argumento aí desfazia a aba e o filtro que o usuário escolheu.
+    if (_argumentoLido) return;
+    _argumentoLido = true;
+
     // Captura aba inicial se passada por argumento (0: ordens, 1: clientes)
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is int) {
