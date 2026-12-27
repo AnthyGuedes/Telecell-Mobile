@@ -175,7 +175,7 @@ erDiagram
 ## 🚀 Como Executar o Projeto
 
 ### Pré-requisitos
-* [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado (versão `>= 3.32.1`, que traz o Dart 3.8.1)
+* [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado na versão 3.32, a partir da `3.32.1` (que traz o Dart 3.8.1). Com a `3.50.4` o projeto instala e passa nos testes, mas não gera o app Android: ela exige Gradle 9.3.1, e o projeto usa o 8.12
 * Dispositivo físico Android/iOS ou Emulador (Android Studio / Xcode)
 * Git instalado
 

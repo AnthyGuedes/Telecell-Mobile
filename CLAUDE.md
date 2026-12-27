@@ -83,7 +83,7 @@ Motivo: se algo quebrar, fica fácil saber em qual parte foi, e cada revisão fi
 
 ## 7. Comandos
 
-Flutter 3.32.1 ou mais novo, que traz o Dart 3.8.1.
+Flutter 3.32, a partir da 3.32.1 (que traz o Dart 3.8.1). A 3.50.4 instala e testa, mas não gera o app Android: ela exige Gradle 9.3.1, e o projeto usa o 8.12.
 
 | Para | Comando |
 |---|---|
@@ -96,6 +96,7 @@ Flutter 3.32.1 ou mais novo, que traz o Dart 3.8.1.
 
 Ideias e dúvidas que não travam a etapa atual, uma por linha.
 
+- Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
 - Orçamento aprovado vira OS ou continua orçamento?
 - Pagamento: valor único na entrega, ou com sinal e parcelas?
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
