@@ -1074,16 +1074,873 @@ class OrdensServicoCompanion extends UpdateCompanion<OrdemDeServico> {
   }
 }
 
+class $AprovacoesTable extends Aprovacoes
+    with TableInfo<$AprovacoesTable, Aprovacao> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AprovacoesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _ordemIdMeta = const VerificationMeta(
+    'ordemId',
+  );
+  @override
+  late final GeneratedColumn<int> ordemId = GeneratedColumn<int>(
+    'ordem_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES ordens_servico (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<OrigemResposta, String> origem =
+      GeneratedColumn<String>(
+        'origem',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<OrigemResposta>($AprovacoesTable.$converterorigem);
+  static const VerificationMeta _aprovadoMeta = const VerificationMeta(
+    'aprovado',
+  );
+  @override
+  late final GeneratedColumn<bool> aprovado = GeneratedColumn<bool>(
+    'aprovado',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("aprovado" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _servicoMeta = const VerificationMeta(
+    'servico',
+  );
+  @override
+  late final GeneratedColumn<String> servico = GeneratedColumn<String>(
+    'servico',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valorCentavosMeta = const VerificationMeta(
+    'valorCentavos',
+  );
+  @override
+  late final GeneratedColumn<int> valorCentavos = GeneratedColumn<int>(
+    'valor_centavos',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dataRespostaMeta = const VerificationMeta(
+    'dataResposta',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dataResposta = GeneratedColumn<DateTime>(
+    'data_resposta',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ordemId,
+    origem,
+    aprovado,
+    servico,
+    valorCentavos,
+    dataResposta,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'aprovacoes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Aprovacao> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('ordem_id')) {
+      context.handle(
+        _ordemIdMeta,
+        ordemId.isAcceptableOrUnknown(data['ordem_id']!, _ordemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ordemIdMeta);
+    }
+    if (data.containsKey('aprovado')) {
+      context.handle(
+        _aprovadoMeta,
+        aprovado.isAcceptableOrUnknown(data['aprovado']!, _aprovadoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_aprovadoMeta);
+    }
+    if (data.containsKey('servico')) {
+      context.handle(
+        _servicoMeta,
+        servico.isAcceptableOrUnknown(data['servico']!, _servicoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_servicoMeta);
+    }
+    if (data.containsKey('valor_centavos')) {
+      context.handle(
+        _valorCentavosMeta,
+        valorCentavos.isAcceptableOrUnknown(
+          data['valor_centavos']!,
+          _valorCentavosMeta,
+        ),
+      );
+    }
+    if (data.containsKey('data_resposta')) {
+      context.handle(
+        _dataRespostaMeta,
+        dataResposta.isAcceptableOrUnknown(
+          data['data_resposta']!,
+          _dataRespostaMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dataRespostaMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Aprovacao map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Aprovacao(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      ordemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ordem_id'],
+      )!,
+      origem: $AprovacoesTable.$converterorigem.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}origem'],
+        )!,
+      ),
+      aprovado: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}aprovado'],
+      )!,
+      servico: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}servico'],
+      )!,
+      valorCentavos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}valor_centavos'],
+      ),
+      dataResposta: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}data_resposta'],
+      )!,
+    );
+  }
+
+  @override
+  $AprovacoesTable createAlias(String alias) {
+    return $AprovacoesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<OrigemResposta, String, String> $converterorigem =
+      const EnumNameConverter<OrigemResposta>(OrigemResposta.values);
+}
+
+class Aprovacao extends DataClass implements Insertable<Aprovacao> {
+  final int id;
+  final int ordemId;
+  final OrigemResposta origem;
+  final bool aprovado;
+  final String servico;
+  final int? valorCentavos;
+  final DateTime dataResposta;
+  const Aprovacao({
+    required this.id,
+    required this.ordemId,
+    required this.origem,
+    required this.aprovado,
+    required this.servico,
+    this.valorCentavos,
+    required this.dataResposta,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['ordem_id'] = Variable<int>(ordemId);
+    {
+      map['origem'] = Variable<String>(
+        $AprovacoesTable.$converterorigem.toSql(origem),
+      );
+    }
+    map['aprovado'] = Variable<bool>(aprovado);
+    map['servico'] = Variable<String>(servico);
+    if (!nullToAbsent || valorCentavos != null) {
+      map['valor_centavos'] = Variable<int>(valorCentavos);
+    }
+    map['data_resposta'] = Variable<DateTime>(dataResposta);
+    return map;
+  }
+
+  AprovacoesCompanion toCompanion(bool nullToAbsent) {
+    return AprovacoesCompanion(
+      id: Value(id),
+      ordemId: Value(ordemId),
+      origem: Value(origem),
+      aprovado: Value(aprovado),
+      servico: Value(servico),
+      valorCentavos: valorCentavos == null && nullToAbsent
+          ? const Value.absent()
+          : Value(valorCentavos),
+      dataResposta: Value(dataResposta),
+    );
+  }
+
+  factory Aprovacao.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Aprovacao(
+      id: serializer.fromJson<int>(json['id']),
+      ordemId: serializer.fromJson<int>(json['ordemId']),
+      origem: $AprovacoesTable.$converterorigem.fromJson(
+        serializer.fromJson<String>(json['origem']),
+      ),
+      aprovado: serializer.fromJson<bool>(json['aprovado']),
+      servico: serializer.fromJson<String>(json['servico']),
+      valorCentavos: serializer.fromJson<int?>(json['valorCentavos']),
+      dataResposta: serializer.fromJson<DateTime>(json['dataResposta']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'ordemId': serializer.toJson<int>(ordemId),
+      'origem': serializer.toJson<String>(
+        $AprovacoesTable.$converterorigem.toJson(origem),
+      ),
+      'aprovado': serializer.toJson<bool>(aprovado),
+      'servico': serializer.toJson<String>(servico),
+      'valorCentavos': serializer.toJson<int?>(valorCentavos),
+      'dataResposta': serializer.toJson<DateTime>(dataResposta),
+    };
+  }
+
+  Aprovacao copyWith({
+    int? id,
+    int? ordemId,
+    OrigemResposta? origem,
+    bool? aprovado,
+    String? servico,
+    Value<int?> valorCentavos = const Value.absent(),
+    DateTime? dataResposta,
+  }) => Aprovacao(
+    id: id ?? this.id,
+    ordemId: ordemId ?? this.ordemId,
+    origem: origem ?? this.origem,
+    aprovado: aprovado ?? this.aprovado,
+    servico: servico ?? this.servico,
+    valorCentavos: valorCentavos.present
+        ? valorCentavos.value
+        : this.valorCentavos,
+    dataResposta: dataResposta ?? this.dataResposta,
+  );
+  Aprovacao copyWithCompanion(AprovacoesCompanion data) {
+    return Aprovacao(
+      id: data.id.present ? data.id.value : this.id,
+      ordemId: data.ordemId.present ? data.ordemId.value : this.ordemId,
+      origem: data.origem.present ? data.origem.value : this.origem,
+      aprovado: data.aprovado.present ? data.aprovado.value : this.aprovado,
+      servico: data.servico.present ? data.servico.value : this.servico,
+      valorCentavos: data.valorCentavos.present
+          ? data.valorCentavos.value
+          : this.valorCentavos,
+      dataResposta: data.dataResposta.present
+          ? data.dataResposta.value
+          : this.dataResposta,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Aprovacao(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('origem: $origem, ')
+          ..write('aprovado: $aprovado, ')
+          ..write('servico: $servico, ')
+          ..write('valorCentavos: $valorCentavos, ')
+          ..write('dataResposta: $dataResposta')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    ordemId,
+    origem,
+    aprovado,
+    servico,
+    valorCentavos,
+    dataResposta,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Aprovacao &&
+          other.id == this.id &&
+          other.ordemId == this.ordemId &&
+          other.origem == this.origem &&
+          other.aprovado == this.aprovado &&
+          other.servico == this.servico &&
+          other.valorCentavos == this.valorCentavos &&
+          other.dataResposta == this.dataResposta);
+}
+
+class AprovacoesCompanion extends UpdateCompanion<Aprovacao> {
+  final Value<int> id;
+  final Value<int> ordemId;
+  final Value<OrigemResposta> origem;
+  final Value<bool> aprovado;
+  final Value<String> servico;
+  final Value<int?> valorCentavos;
+  final Value<DateTime> dataResposta;
+  const AprovacoesCompanion({
+    this.id = const Value.absent(),
+    this.ordemId = const Value.absent(),
+    this.origem = const Value.absent(),
+    this.aprovado = const Value.absent(),
+    this.servico = const Value.absent(),
+    this.valorCentavos = const Value.absent(),
+    this.dataResposta = const Value.absent(),
+  });
+  AprovacoesCompanion.insert({
+    this.id = const Value.absent(),
+    required int ordemId,
+    required OrigemResposta origem,
+    required bool aprovado,
+    required String servico,
+    this.valorCentavos = const Value.absent(),
+    required DateTime dataResposta,
+  }) : ordemId = Value(ordemId),
+       origem = Value(origem),
+       aprovado = Value(aprovado),
+       servico = Value(servico),
+       dataResposta = Value(dataResposta);
+  static Insertable<Aprovacao> custom({
+    Expression<int>? id,
+    Expression<int>? ordemId,
+    Expression<String>? origem,
+    Expression<bool>? aprovado,
+    Expression<String>? servico,
+    Expression<int>? valorCentavos,
+    Expression<DateTime>? dataResposta,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ordemId != null) 'ordem_id': ordemId,
+      if (origem != null) 'origem': origem,
+      if (aprovado != null) 'aprovado': aprovado,
+      if (servico != null) 'servico': servico,
+      if (valorCentavos != null) 'valor_centavos': valorCentavos,
+      if (dataResposta != null) 'data_resposta': dataResposta,
+    });
+  }
+
+  AprovacoesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? ordemId,
+    Value<OrigemResposta>? origem,
+    Value<bool>? aprovado,
+    Value<String>? servico,
+    Value<int?>? valorCentavos,
+    Value<DateTime>? dataResposta,
+  }) {
+    return AprovacoesCompanion(
+      id: id ?? this.id,
+      ordemId: ordemId ?? this.ordemId,
+      origem: origem ?? this.origem,
+      aprovado: aprovado ?? this.aprovado,
+      servico: servico ?? this.servico,
+      valorCentavos: valorCentavos ?? this.valorCentavos,
+      dataResposta: dataResposta ?? this.dataResposta,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (ordemId.present) {
+      map['ordem_id'] = Variable<int>(ordemId.value);
+    }
+    if (origem.present) {
+      map['origem'] = Variable<String>(
+        $AprovacoesTable.$converterorigem.toSql(origem.value),
+      );
+    }
+    if (aprovado.present) {
+      map['aprovado'] = Variable<bool>(aprovado.value);
+    }
+    if (servico.present) {
+      map['servico'] = Variable<String>(servico.value);
+    }
+    if (valorCentavos.present) {
+      map['valor_centavos'] = Variable<int>(valorCentavos.value);
+    }
+    if (dataResposta.present) {
+      map['data_resposta'] = Variable<DateTime>(dataResposta.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AprovacoesCompanion(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('origem: $origem, ')
+          ..write('aprovado: $aprovado, ')
+          ..write('servico: $servico, ')
+          ..write('valorCentavos: $valorCentavos, ')
+          ..write('dataResposta: $dataResposta')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PagamentosTable extends Pagamentos
+    with TableInfo<$PagamentosTable, Pagamento> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PagamentosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _ordemIdMeta = const VerificationMeta(
+    'ordemId',
+  );
+  @override
+  late final GeneratedColumn<int> ordemId = GeneratedColumn<int>(
+    'ordem_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES ordens_servico (id)',
+    ),
+  );
+  static const VerificationMeta _valorCentavosMeta = const VerificationMeta(
+    'valorCentavos',
+  );
+  @override
+  late final GeneratedColumn<int> valorCentavos = GeneratedColumn<int>(
+    'valor_centavos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<FormaPagamento, String> forma =
+      GeneratedColumn<String>(
+        'forma',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<FormaPagamento>($PagamentosTable.$converterforma);
+  static const VerificationMeta _dataPagamentoMeta = const VerificationMeta(
+    'dataPagamento',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dataPagamento =
+      GeneratedColumn<DateTime>(
+        'data_pagamento',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ordemId,
+    valorCentavos,
+    forma,
+    dataPagamento,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pagamentos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Pagamento> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('ordem_id')) {
+      context.handle(
+        _ordemIdMeta,
+        ordemId.isAcceptableOrUnknown(data['ordem_id']!, _ordemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ordemIdMeta);
+    }
+    if (data.containsKey('valor_centavos')) {
+      context.handle(
+        _valorCentavosMeta,
+        valorCentavos.isAcceptableOrUnknown(
+          data['valor_centavos']!,
+          _valorCentavosMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_valorCentavosMeta);
+    }
+    if (data.containsKey('data_pagamento')) {
+      context.handle(
+        _dataPagamentoMeta,
+        dataPagamento.isAcceptableOrUnknown(
+          data['data_pagamento']!,
+          _dataPagamentoMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dataPagamentoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Pagamento map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Pagamento(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      ordemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ordem_id'],
+      )!,
+      valorCentavos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}valor_centavos'],
+      )!,
+      forma: $PagamentosTable.$converterforma.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}forma'],
+        )!,
+      ),
+      dataPagamento: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}data_pagamento'],
+      )!,
+    );
+  }
+
+  @override
+  $PagamentosTable createAlias(String alias) {
+    return $PagamentosTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<FormaPagamento, String, String> $converterforma =
+      const EnumNameConverter<FormaPagamento>(FormaPagamento.values);
+}
+
+class Pagamento extends DataClass implements Insertable<Pagamento> {
+  final int id;
+  final int ordemId;
+  final int valorCentavos;
+  final FormaPagamento forma;
+  final DateTime dataPagamento;
+  const Pagamento({
+    required this.id,
+    required this.ordemId,
+    required this.valorCentavos,
+    required this.forma,
+    required this.dataPagamento,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['ordem_id'] = Variable<int>(ordemId);
+    map['valor_centavos'] = Variable<int>(valorCentavos);
+    {
+      map['forma'] = Variable<String>(
+        $PagamentosTable.$converterforma.toSql(forma),
+      );
+    }
+    map['data_pagamento'] = Variable<DateTime>(dataPagamento);
+    return map;
+  }
+
+  PagamentosCompanion toCompanion(bool nullToAbsent) {
+    return PagamentosCompanion(
+      id: Value(id),
+      ordemId: Value(ordemId),
+      valorCentavos: Value(valorCentavos),
+      forma: Value(forma),
+      dataPagamento: Value(dataPagamento),
+    );
+  }
+
+  factory Pagamento.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Pagamento(
+      id: serializer.fromJson<int>(json['id']),
+      ordemId: serializer.fromJson<int>(json['ordemId']),
+      valorCentavos: serializer.fromJson<int>(json['valorCentavos']),
+      forma: $PagamentosTable.$converterforma.fromJson(
+        serializer.fromJson<String>(json['forma']),
+      ),
+      dataPagamento: serializer.fromJson<DateTime>(json['dataPagamento']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'ordemId': serializer.toJson<int>(ordemId),
+      'valorCentavos': serializer.toJson<int>(valorCentavos),
+      'forma': serializer.toJson<String>(
+        $PagamentosTable.$converterforma.toJson(forma),
+      ),
+      'dataPagamento': serializer.toJson<DateTime>(dataPagamento),
+    };
+  }
+
+  Pagamento copyWith({
+    int? id,
+    int? ordemId,
+    int? valorCentavos,
+    FormaPagamento? forma,
+    DateTime? dataPagamento,
+  }) => Pagamento(
+    id: id ?? this.id,
+    ordemId: ordemId ?? this.ordemId,
+    valorCentavos: valorCentavos ?? this.valorCentavos,
+    forma: forma ?? this.forma,
+    dataPagamento: dataPagamento ?? this.dataPagamento,
+  );
+  Pagamento copyWithCompanion(PagamentosCompanion data) {
+    return Pagamento(
+      id: data.id.present ? data.id.value : this.id,
+      ordemId: data.ordemId.present ? data.ordemId.value : this.ordemId,
+      valorCentavos: data.valorCentavos.present
+          ? data.valorCentavos.value
+          : this.valorCentavos,
+      forma: data.forma.present ? data.forma.value : this.forma,
+      dataPagamento: data.dataPagamento.present
+          ? data.dataPagamento.value
+          : this.dataPagamento,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Pagamento(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('valorCentavos: $valorCentavos, ')
+          ..write('forma: $forma, ')
+          ..write('dataPagamento: $dataPagamento')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, ordemId, valorCentavos, forma, dataPagamento);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Pagamento &&
+          other.id == this.id &&
+          other.ordemId == this.ordemId &&
+          other.valorCentavos == this.valorCentavos &&
+          other.forma == this.forma &&
+          other.dataPagamento == this.dataPagamento);
+}
+
+class PagamentosCompanion extends UpdateCompanion<Pagamento> {
+  final Value<int> id;
+  final Value<int> ordemId;
+  final Value<int> valorCentavos;
+  final Value<FormaPagamento> forma;
+  final Value<DateTime> dataPagamento;
+  const PagamentosCompanion({
+    this.id = const Value.absent(),
+    this.ordemId = const Value.absent(),
+    this.valorCentavos = const Value.absent(),
+    this.forma = const Value.absent(),
+    this.dataPagamento = const Value.absent(),
+  });
+  PagamentosCompanion.insert({
+    this.id = const Value.absent(),
+    required int ordemId,
+    required int valorCentavos,
+    required FormaPagamento forma,
+    required DateTime dataPagamento,
+  }) : ordemId = Value(ordemId),
+       valorCentavos = Value(valorCentavos),
+       forma = Value(forma),
+       dataPagamento = Value(dataPagamento);
+  static Insertable<Pagamento> custom({
+    Expression<int>? id,
+    Expression<int>? ordemId,
+    Expression<int>? valorCentavos,
+    Expression<String>? forma,
+    Expression<DateTime>? dataPagamento,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ordemId != null) 'ordem_id': ordemId,
+      if (valorCentavos != null) 'valor_centavos': valorCentavos,
+      if (forma != null) 'forma': forma,
+      if (dataPagamento != null) 'data_pagamento': dataPagamento,
+    });
+  }
+
+  PagamentosCompanion copyWith({
+    Value<int>? id,
+    Value<int>? ordemId,
+    Value<int>? valorCentavos,
+    Value<FormaPagamento>? forma,
+    Value<DateTime>? dataPagamento,
+  }) {
+    return PagamentosCompanion(
+      id: id ?? this.id,
+      ordemId: ordemId ?? this.ordemId,
+      valorCentavos: valorCentavos ?? this.valorCentavos,
+      forma: forma ?? this.forma,
+      dataPagamento: dataPagamento ?? this.dataPagamento,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (ordemId.present) {
+      map['ordem_id'] = Variable<int>(ordemId.value);
+    }
+    if (valorCentavos.present) {
+      map['valor_centavos'] = Variable<int>(valorCentavos.value);
+    }
+    if (forma.present) {
+      map['forma'] = Variable<String>(
+        $PagamentosTable.$converterforma.toSql(forma.value),
+      );
+    }
+    if (dataPagamento.present) {
+      map['data_pagamento'] = Variable<DateTime>(dataPagamento.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PagamentosCompanion(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('valorCentavos: $valorCentavos, ')
+          ..write('forma: $forma, ')
+          ..write('dataPagamento: $dataPagamento')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ClientesTable clientes = $ClientesTable(this);
   late final $OrdensServicoTable ordensServico = $OrdensServicoTable(this);
+  late final $AprovacoesTable aprovacoes = $AprovacoesTable(this);
+  late final $PagamentosTable pagamentos = $PagamentosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [clientes, ordensServico];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    clientes,
+    ordensServico,
+    aprovacoes,
+    pagamentos,
+  ];
 }
 
 typedef $$ClientesTableCreateCompanionBuilder =
@@ -1422,6 +2279,42 @@ final class $$OrdensServicoTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$AprovacoesTable, List<Aprovacao>>
+  _aprovacoesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.aprovacoes,
+    aliasName: $_aliasNameGenerator(db.ordensServico.id, db.aprovacoes.ordemId),
+  );
+
+  $$AprovacoesTableProcessedTableManager get aprovacoesRefs {
+    final manager = $$AprovacoesTableTableManager(
+      $_db,
+      $_db.aprovacoes,
+    ).filter((f) => f.ordemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_aprovacoesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PagamentosTable, List<Pagamento>>
+  _pagamentosRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pagamentos,
+    aliasName: $_aliasNameGenerator(db.ordensServico.id, db.pagamentos.ordemId),
+  );
+
+  $$PagamentosTableProcessedTableManager get pagamentosRefs {
+    final manager = $$PagamentosTableTableManager(
+      $_db,
+      $_db.pagamentos,
+    ).filter((f) => f.ordemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pagamentosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$OrdensServicoTableFilterComposer
@@ -1514,6 +2407,56 @@ class $$OrdensServicoTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> aprovacoesRefs(
+    Expression<bool> Function($$AprovacoesTableFilterComposer f) f,
+  ) {
+    final $$AprovacoesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.aprovacoes,
+      getReferencedColumn: (t) => t.ordemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AprovacoesTableFilterComposer(
+            $db: $db,
+            $table: $db.aprovacoes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pagamentosRefs(
+    Expression<bool> Function($$PagamentosTableFilterComposer f) f,
+  ) {
+    final $$PagamentosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pagamentos,
+      getReferencedColumn: (t) => t.ordemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PagamentosTableFilterComposer(
+            $db: $db,
+            $table: $db.pagamentos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -1693,6 +2636,56 @@ class $$OrdensServicoTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> aprovacoesRefs<T extends Object>(
+    Expression<T> Function($$AprovacoesTableAnnotationComposer a) f,
+  ) {
+    final $$AprovacoesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.aprovacoes,
+      getReferencedColumn: (t) => t.ordemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AprovacoesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.aprovacoes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> pagamentosRefs<T extends Object>(
+    Expression<T> Function($$PagamentosTableAnnotationComposer a) f,
+  ) {
+    final $$PagamentosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pagamentos,
+      getReferencedColumn: (t) => t.ordemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PagamentosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pagamentos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$OrdensServicoTableTableManager
@@ -1708,7 +2701,11 @@ class $$OrdensServicoTableTableManager
           $$OrdensServicoTableUpdateCompanionBuilder,
           (OrdemDeServico, $$OrdensServicoTableReferences),
           OrdemDeServico,
-          PrefetchHooks Function({bool clienteId})
+          PrefetchHooks Function({
+            bool clienteId,
+            bool aprovacoesRefs,
+            bool pagamentosRefs,
+          })
         > {
   $$OrdensServicoTableTableManager(_$AppDatabase db, $OrdensServicoTable table)
     : super(
@@ -1789,7 +2786,420 @@ class $$OrdensServicoTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({clienteId = false}) {
+          prefetchHooksCallback:
+              ({
+                clienteId = false,
+                aprovacoesRefs = false,
+                pagamentosRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (aprovacoesRefs) db.aprovacoes,
+                    if (pagamentosRefs) db.pagamentos,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (clienteId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.clienteId,
+                                    referencedTable:
+                                        $$OrdensServicoTableReferences
+                                            ._clienteIdTable(db),
+                                    referencedColumn:
+                                        $$OrdensServicoTableReferences
+                                            ._clienteIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (aprovacoesRefs)
+                        await $_getPrefetchedData<
+                          OrdemDeServico,
+                          $OrdensServicoTable,
+                          Aprovacao
+                        >(
+                          currentTable: table,
+                          referencedTable: $$OrdensServicoTableReferences
+                              ._aprovacoesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$OrdensServicoTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).aprovacoesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.ordemId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (pagamentosRefs)
+                        await $_getPrefetchedData<
+                          OrdemDeServico,
+                          $OrdensServicoTable,
+                          Pagamento
+                        >(
+                          currentTable: table,
+                          referencedTable: $$OrdensServicoTableReferences
+                              ._pagamentosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$OrdensServicoTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pagamentosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.ordemId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$OrdensServicoTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OrdensServicoTable,
+      OrdemDeServico,
+      $$OrdensServicoTableFilterComposer,
+      $$OrdensServicoTableOrderingComposer,
+      $$OrdensServicoTableAnnotationComposer,
+      $$OrdensServicoTableCreateCompanionBuilder,
+      $$OrdensServicoTableUpdateCompanionBuilder,
+      (OrdemDeServico, $$OrdensServicoTableReferences),
+      OrdemDeServico,
+      PrefetchHooks Function({
+        bool clienteId,
+        bool aprovacoesRefs,
+        bool pagamentosRefs,
+      })
+    >;
+typedef $$AprovacoesTableCreateCompanionBuilder =
+    AprovacoesCompanion Function({
+      Value<int> id,
+      required int ordemId,
+      required OrigemResposta origem,
+      required bool aprovado,
+      required String servico,
+      Value<int?> valorCentavos,
+      required DateTime dataResposta,
+    });
+typedef $$AprovacoesTableUpdateCompanionBuilder =
+    AprovacoesCompanion Function({
+      Value<int> id,
+      Value<int> ordemId,
+      Value<OrigemResposta> origem,
+      Value<bool> aprovado,
+      Value<String> servico,
+      Value<int?> valorCentavos,
+      Value<DateTime> dataResposta,
+    });
+
+final class $$AprovacoesTableReferences
+    extends BaseReferences<_$AppDatabase, $AprovacoesTable, Aprovacao> {
+  $$AprovacoesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $OrdensServicoTable _ordemIdTable(_$AppDatabase db) =>
+      db.ordensServico.createAlias(
+        $_aliasNameGenerator(db.aprovacoes.ordemId, db.ordensServico.id),
+      );
+
+  $$OrdensServicoTableProcessedTableManager get ordemId {
+    final $_column = $_itemColumn<int>('ordem_id')!;
+
+    final manager = $$OrdensServicoTableTableManager(
+      $_db,
+      $_db.ordensServico,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_ordemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AprovacoesTableFilterComposer
+    extends Composer<_$AppDatabase, $AprovacoesTable> {
+  $$AprovacoesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<OrigemResposta, OrigemResposta, String>
+  get origem => $composableBuilder(
+    column: $table.origem,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get aprovado => $composableBuilder(
+    column: $table.aprovado,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get servico => $composableBuilder(
+    column: $table.servico,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dataResposta => $composableBuilder(
+    column: $table.dataResposta,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OrdensServicoTableFilterComposer get ordemId {
+    final $$OrdensServicoTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableFilterComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AprovacoesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AprovacoesTable> {
+  $$AprovacoesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get origem => $composableBuilder(
+    column: $table.origem,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get aprovado => $composableBuilder(
+    column: $table.aprovado,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get servico => $composableBuilder(
+    column: $table.servico,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dataResposta => $composableBuilder(
+    column: $table.dataResposta,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OrdensServicoTableOrderingComposer get ordemId {
+    final $$OrdensServicoTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableOrderingComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AprovacoesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AprovacoesTable> {
+  $$AprovacoesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<OrigemResposta, String> get origem =>
+      $composableBuilder(column: $table.origem, builder: (column) => column);
+
+  GeneratedColumn<bool> get aprovado =>
+      $composableBuilder(column: $table.aprovado, builder: (column) => column);
+
+  GeneratedColumn<String> get servico =>
+      $composableBuilder(column: $table.servico, builder: (column) => column);
+
+  GeneratedColumn<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get dataResposta => $composableBuilder(
+    column: $table.dataResposta,
+    builder: (column) => column,
+  );
+
+  $$OrdensServicoTableAnnotationComposer get ordemId {
+    final $$OrdensServicoTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableAnnotationComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AprovacoesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AprovacoesTable,
+          Aprovacao,
+          $$AprovacoesTableFilterComposer,
+          $$AprovacoesTableOrderingComposer,
+          $$AprovacoesTableAnnotationComposer,
+          $$AprovacoesTableCreateCompanionBuilder,
+          $$AprovacoesTableUpdateCompanionBuilder,
+          (Aprovacao, $$AprovacoesTableReferences),
+          Aprovacao,
+          PrefetchHooks Function({bool ordemId})
+        > {
+  $$AprovacoesTableTableManager(_$AppDatabase db, $AprovacoesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AprovacoesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AprovacoesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AprovacoesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> ordemId = const Value.absent(),
+                Value<OrigemResposta> origem = const Value.absent(),
+                Value<bool> aprovado = const Value.absent(),
+                Value<String> servico = const Value.absent(),
+                Value<int?> valorCentavos = const Value.absent(),
+                Value<DateTime> dataResposta = const Value.absent(),
+              }) => AprovacoesCompanion(
+                id: id,
+                ordemId: ordemId,
+                origem: origem,
+                aprovado: aprovado,
+                servico: servico,
+                valorCentavos: valorCentavos,
+                dataResposta: dataResposta,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int ordemId,
+                required OrigemResposta origem,
+                required bool aprovado,
+                required String servico,
+                Value<int?> valorCentavos = const Value.absent(),
+                required DateTime dataResposta,
+              }) => AprovacoesCompanion.insert(
+                id: id,
+                ordemId: ordemId,
+                origem: origem,
+                aprovado: aprovado,
+                servico: servico,
+                valorCentavos: valorCentavos,
+                dataResposta: dataResposta,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$AprovacoesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({ordemId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -1809,15 +3219,15 @@ class $$OrdensServicoTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (clienteId) {
+                    if (ordemId) {
                       state =
                           state.withJoin(
                                 currentTable: table,
-                                currentColumn: table.clienteId,
-                                referencedTable: $$OrdensServicoTableReferences
-                                    ._clienteIdTable(db),
-                                referencedColumn: $$OrdensServicoTableReferences
-                                    ._clienteIdTable(db)
+                                currentColumn: table.ordemId,
+                                referencedTable: $$AprovacoesTableReferences
+                                    ._ordemIdTable(db),
+                                referencedColumn: $$AprovacoesTableReferences
+                                    ._ordemIdTable(db)
                                     .id,
                               )
                               as T;
@@ -1834,19 +3244,337 @@ class $$OrdensServicoTableTableManager
       );
 }
 
-typedef $$OrdensServicoTableProcessedTableManager =
+typedef $$AprovacoesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $OrdensServicoTable,
-      OrdemDeServico,
-      $$OrdensServicoTableFilterComposer,
-      $$OrdensServicoTableOrderingComposer,
-      $$OrdensServicoTableAnnotationComposer,
-      $$OrdensServicoTableCreateCompanionBuilder,
-      $$OrdensServicoTableUpdateCompanionBuilder,
-      (OrdemDeServico, $$OrdensServicoTableReferences),
-      OrdemDeServico,
-      PrefetchHooks Function({bool clienteId})
+      $AprovacoesTable,
+      Aprovacao,
+      $$AprovacoesTableFilterComposer,
+      $$AprovacoesTableOrderingComposer,
+      $$AprovacoesTableAnnotationComposer,
+      $$AprovacoesTableCreateCompanionBuilder,
+      $$AprovacoesTableUpdateCompanionBuilder,
+      (Aprovacao, $$AprovacoesTableReferences),
+      Aprovacao,
+      PrefetchHooks Function({bool ordemId})
+    >;
+typedef $$PagamentosTableCreateCompanionBuilder =
+    PagamentosCompanion Function({
+      Value<int> id,
+      required int ordemId,
+      required int valorCentavos,
+      required FormaPagamento forma,
+      required DateTime dataPagamento,
+    });
+typedef $$PagamentosTableUpdateCompanionBuilder =
+    PagamentosCompanion Function({
+      Value<int> id,
+      Value<int> ordemId,
+      Value<int> valorCentavos,
+      Value<FormaPagamento> forma,
+      Value<DateTime> dataPagamento,
+    });
+
+final class $$PagamentosTableReferences
+    extends BaseReferences<_$AppDatabase, $PagamentosTable, Pagamento> {
+  $$PagamentosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $OrdensServicoTable _ordemIdTable(_$AppDatabase db) =>
+      db.ordensServico.createAlias(
+        $_aliasNameGenerator(db.pagamentos.ordemId, db.ordensServico.id),
+      );
+
+  $$OrdensServicoTableProcessedTableManager get ordemId {
+    final $_column = $_itemColumn<int>('ordem_id')!;
+
+    final manager = $$OrdensServicoTableTableManager(
+      $_db,
+      $_db.ordensServico,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_ordemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PagamentosTableFilterComposer
+    extends Composer<_$AppDatabase, $PagamentosTable> {
+  $$PagamentosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<FormaPagamento, FormaPagamento, String>
+  get forma => $composableBuilder(
+    column: $table.forma,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dataPagamento => $composableBuilder(
+    column: $table.dataPagamento,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OrdensServicoTableFilterComposer get ordemId {
+    final $$OrdensServicoTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableFilterComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PagamentosTableOrderingComposer
+    extends Composer<_$AppDatabase, $PagamentosTable> {
+  $$PagamentosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get forma => $composableBuilder(
+    column: $table.forma,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dataPagamento => $composableBuilder(
+    column: $table.dataPagamento,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OrdensServicoTableOrderingComposer get ordemId {
+    final $$OrdensServicoTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableOrderingComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PagamentosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PagamentosTable> {
+  $$PagamentosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get valorCentavos => $composableBuilder(
+    column: $table.valorCentavos,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<FormaPagamento, String> get forma =>
+      $composableBuilder(column: $table.forma, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dataPagamento => $composableBuilder(
+    column: $table.dataPagamento,
+    builder: (column) => column,
+  );
+
+  $$OrdensServicoTableAnnotationComposer get ordemId {
+    final $$OrdensServicoTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ordemId,
+      referencedTable: $db.ordensServico,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdensServicoTableAnnotationComposer(
+            $db: $db,
+            $table: $db.ordensServico,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PagamentosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PagamentosTable,
+          Pagamento,
+          $$PagamentosTableFilterComposer,
+          $$PagamentosTableOrderingComposer,
+          $$PagamentosTableAnnotationComposer,
+          $$PagamentosTableCreateCompanionBuilder,
+          $$PagamentosTableUpdateCompanionBuilder,
+          (Pagamento, $$PagamentosTableReferences),
+          Pagamento,
+          PrefetchHooks Function({bool ordemId})
+        > {
+  $$PagamentosTableTableManager(_$AppDatabase db, $PagamentosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PagamentosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PagamentosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PagamentosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> ordemId = const Value.absent(),
+                Value<int> valorCentavos = const Value.absent(),
+                Value<FormaPagamento> forma = const Value.absent(),
+                Value<DateTime> dataPagamento = const Value.absent(),
+              }) => PagamentosCompanion(
+                id: id,
+                ordemId: ordemId,
+                valorCentavos: valorCentavos,
+                forma: forma,
+                dataPagamento: dataPagamento,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int ordemId,
+                required int valorCentavos,
+                required FormaPagamento forma,
+                required DateTime dataPagamento,
+              }) => PagamentosCompanion.insert(
+                id: id,
+                ordemId: ordemId,
+                valorCentavos: valorCentavos,
+                forma: forma,
+                dataPagamento: dataPagamento,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PagamentosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({ordemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (ordemId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.ordemId,
+                                referencedTable: $$PagamentosTableReferences
+                                    ._ordemIdTable(db),
+                                referencedColumn: $$PagamentosTableReferences
+                                    ._ordemIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PagamentosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PagamentosTable,
+      Pagamento,
+      $$PagamentosTableFilterComposer,
+      $$PagamentosTableOrderingComposer,
+      $$PagamentosTableAnnotationComposer,
+      $$PagamentosTableCreateCompanionBuilder,
+      $$PagamentosTableUpdateCompanionBuilder,
+      (Pagamento, $$PagamentosTableReferences),
+      Pagamento,
+      PrefetchHooks Function({bool ordemId})
     >;
 
 class $AppDatabaseManager {
@@ -1856,4 +3584,8 @@ class $AppDatabaseManager {
       $$ClientesTableTableManager(_db, _db.clientes);
   $$OrdensServicoTableTableManager get ordensServico =>
       $$OrdensServicoTableTableManager(_db, _db.ordensServico);
+  $$AprovacoesTableTableManager get aprovacoes =>
+      $$AprovacoesTableTableManager(_db, _db.aprovacoes);
+  $$PagamentosTableTableManager get pagamentos =>
+      $$PagamentosTableTableManager(_db, _db.pagamentos);
 }
