@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
+import '../regras/dinheiro.dart';
+import 'pagamentos_card.dart';
 
 class DetalhesOsPage extends StatefulWidget {
   const DetalhesOsPage({super.key});
@@ -13,8 +15,14 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   final AppDatabase _db = AppDatabase();
   
   OrdemComCliente? _item;
-  bool _carregando = false;
-  
+  bool _carregando = true;
+
+  List<Pagamento> _pagamentos = [];
+  Aprovacao? _aprovacao; // Último valor que o cliente aprovou
+  Aprovacao? _recusa; // Último valor que o cliente recusou
+
+  SaldoOrdem get _saldo => calcularSaldo(_item!.ordem, _pagamentos);
+
   // Controladores para Finalização
   final _servicoController = TextEditingController();
   final _valorController = TextEditingController();
@@ -32,10 +40,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is OrdemComCliente) {
         _item = args;
-        _servicoController.text = args.ordem.servicoExecutado ?? '';
-        _valorController.text = args.ordem.valor != null ? args.ordem.valor!.toStringAsFixed(2) : '';
-        _propServicoController.text = args.ordem.servicoExecutado ?? '';
-        _propValorController.text = args.ordem.valor != null ? args.ordem.valor!.toStringAsFixed(2) : '';
+        _preencherCampos(args.ordem);
+        _recarregarDados();
       }
     }
   }
@@ -49,167 +55,192 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     super.dispose();
   }
 
+  void _preencherCampos(OrdemDeServico ordem) {
+    final servico = ordem.servicoExecutado ?? '';
+    final valor = ordem.valor == null ? '' : formatarValor(centavosDeReais(ordem.valor!));
+    _servicoController.text = servico;
+    _valorController.text = valor;
+    _propServicoController.text = servico;
+    _propValorController.text = valor;
+  }
+
   Future<void> _recarregarDados() async {
     if (_item == null) return;
-    setState(() => _carregando = true);
-    
+
     try {
       // Busca ordens atualizadas
       final ordens = await _db.listarOrdensComCliente();
       final atualizado = ordens.firstWhere((element) => element.ordem.id == _item!.ordem.id);
-      
+      final id = atualizado.ordem.id;
+      final pagamentos = await _db.listarPagamentos(id);
+      final aprovacao = await _db.ultimaResposta(id, aprovado: true);
+      final recusa = await _db.ultimaResposta(id, aprovado: false);
+
+      if (!mounted) return;
       setState(() {
+        // Registrar um pagamento não muda a OS, então não apaga o que o
+        // técnico já digitou no formulário.
+        if (atualizado.ordem != _item!.ordem) _preencherCampos(atualizado.ordem);
         _item = atualizado;
-        _servicoController.text = atualizado.ordem.servicoExecutado ?? '';
-        _valorController.text = atualizado.ordem.valor != null ? atualizado.ordem.valor!.toStringAsFixed(2) : '';
-        _propServicoController.text = atualizado.ordem.servicoExecutado ?? '';
-        _propValorController.text = atualizado.ordem.valor != null ? atualizado.ordem.valor!.toStringAsFixed(2) : '';
+        _pagamentos = pagamentos;
+        _aprovacao = aprovacao;
+        _recusa = recusa;
         _carregando = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _carregando = false);
       _mostrarSnackBar('Erro ao atualizar dados: $e');
     }
   }
 
-  // Atualiza apenas o status no banco de forma cirúrgica
-  Future<void> _atualizarStatus(String novoStatus) async {
-    if (_item == null) return;
-    
+  // Grava, avisa e recarrega. Se uma regra da loja impedir, o aviso é o motivo.
+  Future<void> _gravar(Future<void> Function() operacao, String sucesso) async {
+    var aviso = sucesso;
     try {
-      await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-          .write(OrdensServicoCompanion(
-            status: drift.Value(novoStatus),
-          ));
-      
-      if (!mounted) return;
-      _mostrarSnackBar('Status alterado para $novoStatus');
-      _recarregarDados();
+      await operacao();
+    } on RegraException catch (e) {
+      aviso = e.motivo;
     } catch (e) {
-      if (!mounted) return;
-      _mostrarSnackBar('Erro ao alterar status: $e');
+      aviso = 'Erro ao gravar: $e';
     }
+    if (!mounted) return;
+    _mostrarSnackBar(aviso);
+    await _recarregarDados();
   }
 
-  void _handleAprovar() {
-    if (_propFormKey.currentState!.validate()) {
-      final valor = double.tryParse(_propValorController.text.replaceAll(',', '.')) ?? 0.0;
-      _aprovarOrcamento(_propServicoController.text.trim(), valor);
-    }
+  // Confirma o que o cliente aprovou, porque a aprovação não volta atrás.
+  Future<bool> _clienteAprovou(String servico, int valorCentavos) async {
+    final anterior = _aprovacao?.valorCentavos;
+    final resposta = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('O cliente aprovou?'),
+        content: Text([
+          'Valor: ${formatarReais(valorCentavos)}',
+          if (anterior != null) 'Aprovado antes: ${formatarReais(anterior)}',
+          'Serviço: $servico',
+        ].join('\n')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Voltar', style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cliente aprovou'),
+          ),
+        ],
+      ),
+    );
+    return resposta ?? false;
   }
 
-  void _handleRecusar() {
-    if (_propServicoController.text.trim().isEmpty) {
+  // Registra a avaliação técnica e a proposta, sem mudar o status
+  Future<void> _handleSalvarProposta() async {
+    if (!_propFormKey.currentState!.validate()) return;
+    await _gravar(
+      () => _db.salvarProposta(
+        _item!.ordem.id,
+        servico: _propServicoController.text.trim(),
+        valorCentavos: lerCentavos(_propValorController.text)!,
+      ),
+      'Avaliação e proposta de orçamento registradas com sucesso!',
+    );
+  }
+
+  // Aprova o orçamento, que vira OS com o mesmo número, e inicia a manutenção
+  Future<void> _handleAprovar() async {
+    if (!_propFormKey.currentState!.validate()) return;
+    final id = _item!.ordem.id;
+    final servico = _propServicoController.text.trim();
+    final valor = lerCentavos(_propValorController.text)!;
+    if (!await _clienteAprovou(servico, valor)) return;
+    await _gravar(
+      () => _db.aprovarOrcamento(id, servico: servico, valorCentavos: valor),
+      'Orçamento aprovado! Agora é a OS #$id, em manutenção.',
+    );
+  }
+
+  // Recusa o orçamento, sem cobrar, e disponibiliza para retirada
+  Future<void> _handleRecusar() async {
+    final diagnostico = _propServicoController.text.trim();
+    final valorDigitado = _propValorController.text.trim();
+    final valor = lerCentavos(valorDigitado);
+    if (diagnostico.isEmpty) {
       _mostrarSnackBar('Por favor, informe o diagnóstico no campo de serviço para recusar.');
       return;
     }
-    _recusarOrcamento(_propServicoController.text.trim());
+    if (valorDigitado.isNotEmpty && valor == null) {
+      _mostrarSnackBar(valorInvalido);
+      return;
+    }
+    await _gravar(
+      () => _db.recusarOrcamento(_item!.ordem.id, diagnostico: diagnostico, valorCentavos: valor),
+      'Orçamento recusado! Aparelho disponível para retirada.',
+    );
   }
 
-  void _handleSalvarProposta() {
-    if (_propFormKey.currentState!.validate()) {
-      final valor = double.tryParse(_propValorController.text.replaceAll(',', '.')) ?? 0.0;
-      _salvarPropostaOrcamento(_propServicoController.text.trim(), valor);
+  bool _passaDoAprovado(int valorCentavos) => precisaNovaAprovacao(
+        valorCentavos: valorCentavos,
+        aprovadoCentavos: _aprovacao?.valorCentavos ?? 0,
+      );
+
+  // O conserto ficou mais caro: guarda a nova aprovação e segue na bancada
+  Future<void> _aprovarNovoValor() async {
+    if (!_formKey.currentState!.validate()) return;
+    final servico = _servicoController.text.trim();
+    final valor = lerCentavos(_valorController.text)!;
+    if (!_passaDoAprovado(valor)) {
+      _mostrarSnackBar('Este valor já está aprovado. É só concluir o reparo.');
+      return;
     }
+    if (!await _clienteAprovou(servico, valor)) return;
+    await _gravar(
+      () => _db.aprovarNovoValor(_item!.ordem.id, servico: servico, valorCentavos: valor),
+      'Novo valor aprovado!',
+    );
   }
 
   // Salva o serviço executado e valor final e disponibiliza para retirada
   Future<void> _finalizarServico() async {
-    if (_item == null) return;
-    
-    if (_formKey.currentState!.validate()) {
-      final valorDigitado = double.tryParse(_valorController.text.replaceAll(',', '.')) ?? 0.0;
-      
-      try {
-        await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-            .write(OrdensServicoCompanion(
-              status: const drift.Value('Aguardando Retirada'),
-              servicoExecutado: drift.Value(_servicoController.text.trim()),
-              valor: drift.Value(valorDigitado),
-            ));
-        
-        if (!mounted) return;
-        _mostrarSnackBar('Serviço concluído! Disponibilizado para retirada.');
-        _recarregarDados();
-      } catch (e) {
-        if (!mounted) return;
-        _mostrarSnackBar('Erro ao finalizar serviço: $e');
-      }
-    }
+    if (!_formKey.currentState!.validate()) return;
+    final id = _item!.ordem.id;
+    final servico = _servicoController.text.trim();
+    final valor = lerCentavos(_valorController.text)!;
+    final passou = _passaDoAprovado(valor);
+    if (passou && !await _clienteAprovou(servico, valor)) return;
+    await _gravar(
+      () async {
+        if (passou) await _db.aprovarNovoValor(id, servico: servico, valorCentavos: valor);
+        await _db.concluirReparo(id, servico: servico, valorCentavos: valor);
+      },
+      'Serviço concluído! Disponibilizado para retirada.',
+    );
   }
 
-  // Apenas salva a avaliação técnica e proposta de orçamento sem alterar o status
-  Future<void> _salvarPropostaOrcamento(String diagnostico, double valor) async {
-    if (_item == null) return;
-    try {
-      await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-          .write(OrdensServicoCompanion(
-            servicoExecutado: drift.Value(diagnostico),
-            valor: drift.Value(valor),
-          ));
-      if (!mounted) return;
-      _mostrarSnackBar('Avaliação e proposta de orçamento registradas com sucesso!');
-      _recarregarDados();
-    } catch (e) {
-      if (!mounted) return;
-      _mostrarSnackBar('Erro ao registrar proposta: $e');
-    }
+  Future<void> _atualizarStatus(String novoStatus) async {
+    // Ir para a retirada é concluir o reparo, com o serviço e o valor digitados.
+    if (novoStatus == StatusOrdem.aguardandoRetirada) return _finalizarServico();
+    await _gravar(
+      () => _db.mudarStatus(_item!.ordem.id, novoStatus),
+      'Status alterado para $novoStatus',
+    );
   }
 
-  // Aprova o orçamento e inicia manutenção
-  Future<void> _aprovarOrcamento(String diagnostico, double valor) async {
-    if (_item == null) return;
-    try {
-      await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-          .write(OrdensServicoCompanion(
-            status: const drift.Value('Em Manutenção'),
-            servicoExecutado: drift.Value('Orçamento Aprovado: $diagnostico'),
-            valor: drift.Value(valor),
-          ));
-      if (!mounted) return;
-      _mostrarSnackBar('Orçamento aprovado! Aparelho em Manutenção.');
-      _recarregarDados();
-    } catch (e) {
-      if (!mounted) return;
-      _mostrarSnackBar('Erro ao aprovar orçamento: $e');
-    }
-  }
+  Future<void> _registrarPagamento(int valorCentavos, FormaPagamento forma) => _gravar(
+        () => _db.registrarPagamento(_item!.ordem.id, valorCentavos: valorCentavos, forma: forma),
+        'Pagamento de ${formatarReais(valorCentavos)} registrado!',
+      );
 
-  // Recusa o orçamento e disponibiliza para retirada
-  Future<void> _recusarOrcamento(String diagnostico) async {
-    if (_item == null) return;
-    try {
-      await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-          .write(OrdensServicoCompanion(
-            status: const drift.Value('Aguardando Retirada'),
-            servicoExecutado: drift.Value('Orçamento Recusado: $diagnostico'),
-            valor: const drift.Value(0.0),
-          ));
-      if (!mounted) return;
-      _mostrarSnackBar('Orçamento recusado! Aparelho disponível para retirada.');
-      _recarregarDados();
-    } catch (e) {
-      if (!mounted) return;
-      _mostrarSnackBar('Erro ao recusar orçamento: $e');
-    }
-  }
+  Future<void> _excluirPagamento(Pagamento pagamento) =>
+      _gravar(() => _db.excluirPagamento(pagamento), 'Pagamento excluído.');
 
   // Confirma entrega física do aparelho e conclui a OS
-  Future<void> _confirmarEntrega() async {
-    if (_item == null) return;
-    try {
-      await (_db.update(_db.ordensServico)..where((t) => t.id.equals(_item!.ordem.id)))
-          .write(OrdensServicoCompanion(
-            status: const drift.Value('Concluído'),
-          ));
-      if (!mounted) return;
-      _mostrarSnackBar('Aparelho entregue! Serviço concluído.');
-      _recarregarDados();
-    } catch (e) {
-      if (!mounted) return;
-      _mostrarSnackBar('Erro ao registrar entrega: $e');
-    }
-  }
+  Future<void> _confirmarEntrega() => _gravar(
+        () => _db.entregarAparelho(_item!.ordem.id),
+        'Aparelho entregue! Serviço concluído.',
+      );
 
   // Confirma exclusão da OS
   void _confirmarExclusao() async {
@@ -239,6 +270,9 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         if (!mounted) return;
         _mostrarSnackBar('Ordem de serviço excluída com sucesso!');
         Navigator.pop(context, true); // Retorna sinalizando que foi excluído
+      } on RegraException catch (e) {
+        if (!mounted) return;
+        _mostrarSnackBar(e.motivo);
       } catch (e) {
         if (!mounted) return;
         _mostrarSnackBar('Erro ao excluir: $e');
@@ -247,9 +281,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   }
 
   void _mostrarSnackBar(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
+    // Sem limpar a fila, o aviso de agora esperaria os anteriores sumirem.
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
   // Ações de Contato Simulado
@@ -424,6 +459,18 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                   if (_item!.ordem.status != 'Concluído') _buildStatusActionsCard(statusColor),
                   const SizedBox(height: 16),
 
+                  // Pagamentos: a partir da aprovação, se houver o que pagar
+                  if (_mostrarPagamentos) ...[
+                    PagamentosCard(
+                      status: _item!.ordem.status,
+                      saldo: _saldo,
+                      pagamentos: _pagamentos,
+                      aoRegistrar: _registrarPagamento,
+                      aoExcluir: _excluirPagamento,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Área de Finalização (Reparo e Valor)
                   _buildFinalizationCard(),
                   const SizedBox(height: 30),
@@ -432,6 +479,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             ),
     );
   }
+
+  bool get _mostrarPagamentos =>
+      _pagamentos.isNotEmpty ||
+      (StatusOrdem.normalizar(_item!.ordem.status) != StatusOrdem.pendente && _saldo.totalCentavos > 0);
 
   Widget _buildStepperVisual() {
     final statusList = ['Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
@@ -777,6 +828,13 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     final statusList = ['Pendente', 'Em Manutenção', 'Aguardando Retirada'];
     final current = _item!.ordem.status == 'Aberta' ? 'Pendente' : _item!.ordem.status;
 
+    // Motivo de cada mudança proibida; vazio quando a mudança é permitida
+    final impedimentos = {
+      for (final st in statusList)
+        if (st != current)
+          st: impedimentoParaMudarStatus(tipo: _item!.ordem.tipoRegistro, atual: current, novo: st),
+    };
+
     return Card(
       color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -803,6 +861,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 scrollDirection: Axis.horizontal,
                 children: statusList.map((st) {
                   final isSelected = current == st;
+                  final isBlocked = impedimentos[st] != null;
                   Color activeColor;
                   switch (st) {
                     case 'Pendente':
@@ -824,17 +883,19 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                       label: Text(
                         st,
                         style: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black87,
+                          color: isSelected ? Colors.white : (isBlocked ? Colors.grey : Colors.black87),
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
                       ),
                       selected: isSelected,
-                      onSelected: (selected) {
-                        if (selected) {
-                          _atualizarStatus(st);
-                        }
-                      },
+                      onSelected: isBlocked
+                          ? null
+                          : (selected) {
+                              if (selected) {
+                                _atualizarStatus(st);
+                              }
+                            },
                       selectedColor: activeColor,
                       backgroundColor: const Color(0xFFF1F3F5),
                       checkmarkColor: Colors.white,
@@ -843,14 +904,32 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 }).toList(),
               ),
             ),
+            if (!impedimentos.containsValue(null)) ...[
+              const SizedBox(height: 8),
+              Text(
+                impedimentos.values.first!,
+                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
+  // O orçamento recusado não é cobrado, mas o valor orçado continua à vista
+  List<Widget> _buildValorRecusado() {
+    final orcado = _recusa?.valorCentavos;
+    if (_item!.ordem.tipoRegistro == TipoRegistro.os || orcado == null) return const [];
+    return [
+      const SizedBox(height: 8),
+      _buildDetailRow('Valor Orçado (recusado):', formatarReais(orcado)),
+    ];
+  }
+
   Widget _buildFinalizationCard() {
-    final status = _item!.ordem.status;
+    final status = StatusOrdem.normalizar(_item!.ordem.status);
+    final valorOrdem = formatarReais(_saldo.totalCentavos);
 
     if (status == 'Concluído') {
       return Card(
@@ -882,11 +961,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 isHighlight: true,
               ),
               const SizedBox(height: 8),
-              _buildDetailRow(
-                'Valor Cobrado:',
-                'R\$ ${_item!.ordem.valor != null ? _item!.ordem.valor!.toStringAsFixed(2) : '0,00'}',
-                isHighlight: true,
-              ),
+              _buildDetailRow('Valor Cobrado:', valorOrdem, isHighlight: true),
+              ..._buildValorRecusado(),
             ],
           ),
         ),
@@ -894,6 +970,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     }
 
     if (status == 'Aguardando Retirada') {
+      final impedimento = impedimentoParaEntregar(status: status, saldo: _saldo);
+
       return Card(
         color: const Color(0xFFF3E5F5), // Fundo roxo leve premium
         shape: RoundedRectangleBorder(
@@ -923,20 +1001,24 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 isHighlight: true,
               ),
               const SizedBox(height: 8),
-              _buildDetailRow(
-                'Valor a ser Pago:',
-                'R\$ ${_item!.ordem.valor != null ? _item!.ordem.valor!.toStringAsFixed(2) : '0,00'}',
-                isHighlight: true,
-              ),
+              _buildDetailRow('Valor Cobrado:', valorOrdem, isHighlight: true),
+              ..._buildValorRecusado(),
               const SizedBox(height: 20),
+              if (impedimento != null) ...[
+                Text(
+                  impedimento,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFD35400)),
+                ),
+                const SizedBox(height: 10),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton.icon(
-                  onPressed: _confirmarEntrega,
+                  onPressed: impedimento == null ? _confirmarEntrega : null,
                   icon: const Icon(Icons.delivery_dining, size: 22),
                   label: const Text(
-                    'Confirmar Entrega e Pagamento',
+                    'Confirmar Entrega',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -1016,7 +1098,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Valor Proposto: R\$ ${_item!.ordem.valor != null ? _item!.ordem.valor!.toStringAsFixed(2) : '0,00'}',
+                          'Valor Proposto: $valorOrdem',
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5D4037)),
                         ),
                       ],
@@ -1048,9 +1130,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                   keyboardType: TextInputType.number,
                   validator: (v) {
                     if (v == null || v.isEmpty) return 'Informe o valor proposto';
-                    final parse = double.tryParse(v.replaceAll(',', '.'));
-                    if (parse == null || parse < 0) return 'Valor inválido';
-                    return null;
+                    return lerCentavos(v) == null ? valorInvalido : null;
                   },
                 ),
                 const SizedBox(height: 20),
@@ -1166,12 +1246,36 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 keyboardType: TextInputType.number,
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'Informe o valor cobrado';
-                  final parse = double.tryParse(v.replaceAll(',', '.'));
-                  if (parse == null || parse < 0) return 'Valor inválido';
-                  return null;
+                  return lerCentavos(v) == null ? valorInvalido : null;
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
+              _buildDetailRow(
+                'Valor Aprovado:',
+                _aprovacao == null ? 'Sem registro' : formatarReais(_aprovacao!.valorCentavos ?? 0),
+                isHighlight: true,
+              ),
+              const SizedBox(height: 14),
+
+              // Nova aprovação durante o conserto
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: _aprovarNovoValor,
+                  icon: const Icon(Icons.how_to_reg, size: 20),
+                  label: const Text(
+                    'Cliente Aprovou Valor Maior',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2980B9),
+                    side: const BorderSide(color: Color(0xFF2980B9)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
 
               // Botão Finalizar
               SizedBox(

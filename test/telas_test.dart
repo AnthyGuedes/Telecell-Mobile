@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +118,138 @@ void main() {
       await tester.pumpAndSettle();
       await irEVoltar();
       expect(abas.index, 1);
+    });
+  });
+
+  group('tela da OS', () {
+    Future<OrdemComCliente> ler(int id) async =>
+        (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.id == id);
+
+    /// Cria um orçamento pendente e abre a tela dele.
+    Future<int> abrirOrcamento(WidgetTester tester) async {
+      final id = await db.inserirOrdem(OrdensServicoCompanion.insert(
+        clienteId: cliente,
+        tipoRegistro: 'Orçamento',
+        dataEntrada: DateTime(2026, 12, 27),
+        marcaModelo: 'Modelo X',
+        imei: '',
+        senhaDesbloqueio: '1234',
+        problemaRelatado: 'Tela quebrada',
+        status: const Value('Pendente'),
+      ));
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/detalhes-os', arguments: await ler(id));
+      await tester.pumpAndSettle();
+      return id;
+    }
+
+    Future<void> aprovar(WidgetTester tester, {required String valor}) async {
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Troca de tela');
+      await digitar(tester, 'Valor do Orçamento (R\$)', valor);
+      await tocar(tester, find.text('Aprovar e Iniciar'));
+      await tocar(tester, find.text('Cliente aprovou'));
+    }
+
+    Future<void> pagar(WidgetTester tester, String forma, {String? valor}) async {
+      await tocar(tester, find.text('Registrar Pagamento'));
+      if (valor != null) await digitar(tester, 'Valor Recebido (R\$)', valor);
+      await tocar(tester, find.widgetWithText(ChoiceChip, forma));
+      await tocar(tester, find.text('Registrar'));
+    }
+
+    bool liberado(WidgetTester tester, String botao) => tester
+        .widget<ButtonStyleButton>(find.ancestor(
+          of: find.text(botao),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ))
+        .enabled;
+
+    testWidgets('do orçamento à entrega, com sinal e aumento aprovado', (tester) async {
+      final id = await abrirOrcamento(tester);
+      expect(find.text('OC #$id'), findsOneWidget);
+
+      await aprovar(tester, valor: '1.250');
+      expect(find.text('OS #$id'), findsOneWidget);
+      expect((await ler(id)).ordem.status, 'Em Manutenção');
+      expect((await ler(id)).ordem.valor, 1250);
+
+      await pagar(tester, 'Pix', valor: '250');
+      expect(find.text('R\$ 1.000,00'), findsOneWidget); // Falta
+
+      // Cobrar mais do que o aprovado pergunta antes; "Voltar" não grava nada.
+      await digitar(tester, 'Valor Final Cobrado (R\$)', '1.400,00');
+      await tocar(tester, find.textContaining('Concluir Reparo'));
+      expect(find.textContaining('Valor: R\$ 1.400,00\nAprovado antes: R\$ 1.250,00'), findsOneWidget);
+      await tocar(tester, find.text('Voltar'));
+      expect((await ler(id)).ordem.status, 'Em Manutenção');
+      expect((await ler(id)).ordem.valor, 1250);
+
+      await tocar(tester, find.textContaining('Concluir Reparo'));
+      await tocar(tester, find.text('Cliente aprovou'));
+      expect((await ler(id)).ordem.status, 'Aguardando Retirada');
+      expect((await ler(id)).ordem.valor, 1400);
+
+      expect(liberado(tester, 'Confirmar Entrega'), isFalse);
+      expect(find.textContaining('Faltam R\$ 1.150,00'), findsOneWidget);
+      await pagar(tester, 'Crédito'); // o campo já sugere o que falta
+      expect(liberado(tester, 'Confirmar Entrega'), isTrue);
+      await tocar(tester, find.text('Confirmar Entrega'));
+      expect((await ler(id)).ordem.status, 'Concluído');
+
+      // Entregue: os pagamentos aparecem, mas ninguém mexe neles.
+      expect(find.textContaining('Crédito'), findsOneWidget);
+      expect(find.byTooltip('Excluir pagamento'), findsNothing);
+    });
+
+    testWidgets('botão de status não pula a aprovação', (tester) async {
+      final id = await abrirOrcamento(tester);
+      await tocar(tester, find.widgetWithText(ChoiceChip, 'Em Manutenção'));
+      expect((await ler(id)).ordem.status, 'Pendente');
+      expect(find.text('Aprove ou recuse o orçamento para mudar o status.'), findsOneWidget);
+    });
+
+    testWidgets('recusado não é cobrado, mostra o orçado e pode ser reaberto', (tester) async {
+      final id = await abrirOrcamento(tester);
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Placa');
+      await digitar(tester, 'Valor do Orçamento (R\$)', '700');
+      await tocar(tester, find.text('Recusar'));
+
+      expect((await ler(id)).ordem.valor, 0);
+      expect(find.text('Valor Orçado (recusado):'), findsOneWidget);
+      expect(find.text('R\$ 700,00'), findsOneWidget);
+      expect(find.text('Pagamentos'), findsNothing);
+      expect(liberado(tester, 'Confirmar Entrega'), isTrue);
+
+      await tocar(tester, find.widgetWithText(ChoiceChip, 'Pendente'));
+      expect((await ler(id)).ordem.status, 'Pendente');
+      expect(find.widgetWithText(TextFormField, '700,00'), findsOneWidget);
+    });
+
+    testWidgets('pagamento exige forma, não passa do que falta e não apaga o que foi digitado', (tester) async {
+      final id = await abrirOrcamento(tester);
+      await aprovar(tester, valor: '900');
+      await digitar(tester, 'Serviço Executado / Reparo Realizado', 'Tela e bateria');
+
+      await tocar(tester, find.text('Registrar Pagamento'));
+      await digitar(tester, 'Valor Recebido (R\$)', '900,01');
+      await tocar(tester, find.text('Registrar'));
+      expect(find.text('Faltam só R\$ 900,00.'), findsOneWidget);
+      expect(find.text('Escolha a forma de pagamento'), findsOneWidget);
+      await tocar(tester, find.text('Cancelar'));
+      expect(await db.listarPagamentos(id), isEmpty);
+
+      await pagar(tester, 'Dinheiro', valor: '100');
+      expect(await db.listarPagamentos(id), hasLength(1));
+      expect(find.widgetWithText(TextFormField, 'Tela e bateria'), findsOneWidget);
+
+      // Com dinheiro recebido, a OS não pode ser apagada.
+      await tocar(tester, find.byTooltip('Excluir serviço'));
+      await tocar(tester, find.text('Excluir'));
+      expect(find.textContaining('não pode ser apagada'), findsOneWidget);
+
+      await tocar(tester, find.byTooltip('Excluir pagamento'));
+      await tocar(tester, find.text('Excluir'));
+      expect(await db.listarPagamentos(id), isEmpty);
     });
   });
 }
