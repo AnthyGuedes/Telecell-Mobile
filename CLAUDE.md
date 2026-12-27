@@ -96,6 +96,9 @@ Flutter 3.32, a partir da 3.32.1 (que traz o Dart 3.8.1). A 3.50.4 instala e tes
 
 Ideias e dúvidas que não travam a etapa atual, uma por linha.
 
+- Etapas 2 e 3: fazer juntas, para não corrigir as mesmas regras duas vezes, já que não há dados reais?
+- Servidor: em Dart, reaproveitando as regras e o banco do app, ou em outra tecnologia?
+- IA: fica em pausa até as regras estarem certas, ou volta antes? No navegador, a IA no aparelho exige HTTPS (conexão com certificado).
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
 - Orçamento aprovado vira OS ou continua orçamento?
 - Pagamento: valor único na entrega, ou com sinal e parcelas?
