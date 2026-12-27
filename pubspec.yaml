@@ -18,8 +18,6 @@ dependencies:
   fl_chart: ^0.69.0
 
   # ── Módulo Agente Analista ────────────────────────────────────────────────
-  flutter_gemma: ^0.13.1
-  flutter_gemma_litertlm: ^0.13.1
   google_generative_ai: ^0.4.7
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.3.3

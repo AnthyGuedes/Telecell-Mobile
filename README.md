@@ -37,6 +37,8 @@ O **Telecell Mobile** é um aplicativo mobile de alta performance desenvolvido e
 * **Visualização Gráfica:** Gráfico de barras dinâmico e interativo impulsionado pelo pacote `fl_chart`.
 
 ### 5. 🤖 Agente Analista de Dados 100% Local (Text-to-SQL)
+> ⏸️ **Em pausa:** a IA no aparelho está desligada nesta versão, porque os pacotes que ela usava impediam o projeto de instalar. O restante do sistema funciona normalmente.
+
 * **Consultas em Linguagem Natural:** Converte perguntas em português (ex: *"Qual foi o meu faturamento no mês?"*) em SQL estritamente em modo de leitura.
 * **Execução Offline Segura:** Funciona diretamente no dispositivo com modelo SLM local ou fallback Gemini Cloud.
 * **Camada de Proteção `SQLGuard`:** Validação em 6 camadas que impede instruções de escrita (`INSERT`, `UPDATE`, `DELETE`, `DROP`).
@@ -50,10 +52,10 @@ O projeto utiliza arquitetura limpa e padrão de projeto reativo *offline-first*
 
 | Camada / Componente | Tecnologia Utilizada | Descrição |
 | :--- | :--- | :--- |
-| **Framework UI** | Flutter 3.8+ (Material Design 3) | Componentes visuais estilizados e responsivos. |
+| **Framework UI** | Flutter 3.32+ (Material Design 3) | Componentes visuais estilizados e responsivos. |
 | **Linguagem** | Dart | Orientação a objetos e tipagem forte. |
 | **Banco de Dados** | Drift (SQLite Native) | ORM persistente para relacional com suporte a joins complexos e queries tipadas. |
-| **Agente Inteligente** | Módulo AI Local (`flutter_gemma`) | Conversão Text-to-SQL com trava de leitura e relatórios Markdown. |
+| **Agente Inteligente** | Módulo AI Local (em pausa) | Conversão Text-to-SQL com trava de leitura e relatórios Markdown. |
 | **Persistência Física** | `sqlite3_flutter_libs` + `path_provider` | Armazenamento local seguro no dispositivo. |
 | **Gráficos & BI** | `fl_chart` | Gráficos de barras interativos para análise da curva ABC. |
 | **Gerenciamento de Estado** | StatefulWidgets + Reactive Queries | Atualização de UI sincronizada com as operações do banco. |
@@ -173,7 +175,7 @@ erDiagram
 ## 🚀 Como Executar o Projeto
 
 ### Pré-requisitos
-* [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado (versão `>= 3.8.1`)
+* [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado (versão `>= 3.32.1`, que traz o Dart 3.8.1)
 * Dispositivo físico Android/iOS ou Emulador (Android Studio / Xcode)
 * Git instalado
 

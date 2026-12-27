@@ -7,7 +7,9 @@
 | **Autor** | Anthy Guedes |
 | **Data** | 12 de agosto de 2026 |
 | **Versão** | 1.1.0+2 |
-| **Stack** | Flutter 3.8+ · Dart 3.8 · Drift 2.31 · SQLite · Material 3 |
+| **Stack** | Flutter 3.32+ · Dart 3.8 · Drift 2.31 · SQLite · Material 3 |
+
+> ⏸️ **Motor local em pausa desde 27/12/2026.** As versões pedidas no `pubspec.yaml` impediam o projeto de instalar: `flutter_gemma_litertlm ^0.13.1` nunca foi publicado, e `flutter_gemma ^0.13.1` exige um Dart mais novo que o 3.8.1. Os dois pacotes foram retirados, e `local_llm_engine.dart` só avisa que está em pausa. O que este documento descreve sobre o motor local vale para quando ele voltar; a implementação anterior está no histórico do Git desse arquivo.
 
 ---
 
