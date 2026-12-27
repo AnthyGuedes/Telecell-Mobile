@@ -52,6 +52,16 @@ void main() {
         returnsNormally,
       );
     });
+
+    test('aceita as tabelas de aprovações e pagamentos', () {
+      expect(
+        () => SqlGuard.sanitizar(
+          'SELECT SUM(p.valor_centavos) FROM pagamentos p '
+          'JOIN aprovacoes a ON a.ordem_id = p.ordem_id',
+        ),
+        returnsNormally,
+      );
+    });
   });
 
   group('SqlGuard · bloqueios', () {

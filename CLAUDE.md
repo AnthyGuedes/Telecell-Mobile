@@ -9,7 +9,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | Etapa | Pronta quando | Estado |
 |---|---|---|
 | 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
-| 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em planejamento |
+| 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em revisão |
 | 3. Banco novo | as telas atuais funcionam com as tabelas novas | ⬜ |
 | 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
 | 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
@@ -29,6 +29,19 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | Valor acima do aprovado exige nova aprovação do cliente; desconto passa direto | Orçamento aprovado só muda por acordo ([CDC, art. 40, § 2º](https://www.tjdft.jus.br/institucional/imprensa/campanhas-e-produtos/direito-facil/edicao-semanal/pratica-abusiva-servico-sem-orcamento)) |
 | 27/12/2026 | Orçamento recusado não é cobrado, e o valor orçado fica guardado | Regra geral do órgão de defesa do consumidor ([Decon/MPCE](https://mpce.mp.br/decon/duvidas/servicos/cobranca-por-orcamento-e-legal/)) |
 | 27/12/2026 | Faturamento é o dinheiro recebido, na data de cada pagamento | Bate com o caixa |
+| 27/12/2026 | Etapas 2 e 3 separadas; as tabelas de aprovações e pagamentos já nascem no formato final | As regras ficam certas antes, sem trabalho repetido |
+| 27/12/2026 | Orçamento só sai de "Pendente" aprovado ou recusado | Os botões de status pulavam a aprovação |
+| 27/12/2026 | Formas de pagamento: Pix, dinheiro, débito e crédito. Cartão conta no dia da compra, pelo valor cheio | Lançamento simples, sem descontar a taxa da maquininha |
+| 27/12/2026 | OS aberta direto no balcão nasce com o valor combinado como aprovado | O cliente já combinou na hora |
+| 27/12/2026 | Pagamento errado ou devolvido pode ser excluído antes da entrega; OS com pagamento não pode ser apagada | Corrige engano sem sumir com dinheiro do faturamento |
+
+**Desvios a confirmar** (escolhas do Claude na etapa 2, sem me perguntar)
+
+- A aprovação não volta atrás: a tela pergunta "O cliente aprovou?" antes, e a OS não retorna para "Pendente". O orçamento recusado pode ser reaberto.
+- Pagamento só entra depois da aprovação, e nunca acima do que falta.
+- O texto "Orçamento Aprovado:" não entra mais no campo do serviço; a tabela de aprovações guarda isso.
+- Tocar no status "Aguardando Retirada" faz o mesmo que "Concluir Reparo"; antes, o que estava digitado se perdia.
+- Ticket médio é o dinheiro recebido dividido pelas OS que tiveram pagamento no período.
 
 ## 2. Modo TDAH
 
@@ -102,12 +115,14 @@ Flutter 3.32, a partir da 3.32.1 (que traz o Dart 3.8.1). A 3.50.4 instala e tes
 
 Ideias e dúvidas que não travam a etapa atual, uma por linha.
 
-- Etapas 2 e 3: fazer juntas, para não corrigir as mesmas regras duas vezes, já que não há dados reais?
 - Servidor: em Dart, reaproveitando as regras e o banco do app, ou em outra tecnologia?
 - IA: fica em pausa até as regras estarem certas, ou volta antes? No navegador, a IA no aparelho exige HTTPS (conexão com certificado).
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
 - Orçamento separado em peça e mão de obra, como pede o art. 40 do CDC: entra no banco novo, na etapa 3?
 - Painel: mostrar quanto entrou no mês?
+- Lista e painel ainda escrevem "R$ 1250.00"; trocar por "R$ 1.250,00".
+- Devolução de parte do dinheiro: hoje é excluir o pagamento e lançar o valor certo, que fica com a data de hoje.
+- Documentos que ainda falam de duas tabelas: `lib/database/README.md` e a linha 129 do guia da IA.
 - IA na nuvem: a trava de dados pessoais tem uma falha; corrigir antes de usar o Gemini.
 - Cadastro: "Puxar Dados" erra nomes com parênteses, como "iPhone SE (2020)".
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.

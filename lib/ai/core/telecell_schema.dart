@@ -31,8 +31,28 @@ CREATE TABLE ordens_servico (
   check_touch       INTEGER NOT NULL DEFAULT 0, -- 1 = ok, 0 = falha
   problema_relatado TEXT    NOT NULL,
   servico_executado TEXT,
-  valor             REAL,
+  valor             REAL,                       -- preço em reais
   status            TEXT    NOT NULL DEFAULT 'Aberta'
+);
+
+-- cada resposta do cliente a um valor
+CREATE TABLE aprovacoes (
+  id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  ordem_id       INTEGER NOT NULL REFERENCES ordens_servico (id),
+  origem         TEXT    NOT NULL, -- 'balcao' | 'orcamento' | 'novoValor'
+  aprovado       INTEGER NOT NULL, -- 1 = aprovou, 0 = recusou
+  servico        TEXT    NOT NULL,
+  valor_centavos INTEGER,          -- em centavos
+  data_resposta  INTEGER NOT NULL  -- unix epoch em SEGUNDOS
+);
+
+-- dinheiro recebido
+CREATE TABLE pagamentos (
+  id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  ordem_id       INTEGER NOT NULL REFERENCES ordens_servico (id),
+  valor_centavos INTEGER NOT NULL, -- em centavos
+  forma          TEXT    NOT NULL, -- 'pix' | 'dinheiro' | 'debito' | 'credito'
+  data_pagamento INTEGER NOT NULL  -- unix epoch em SEGUNDOS
 );
 ''';
 
@@ -41,12 +61,14 @@ CREATE TABLE ordens_servico (
 const String notasDeDominioTelecell = '''
 REGRAS DE DOMÍNIO (obrigatórias):
 
-1. DATAS: `data_entrada` é INTEGER (unix epoch em segundos), não texto.
+1. DATAS: `data_entrada`, `data_resposta` e `data_pagamento` são INTEGER
+   (unix epoch em segundos), não texto.
    - Para exibir:  strftime('%Y-%m', data_entrada, 'unixepoch', 'localtime')
    - Para filtrar: data_entrada >= CAST(strftime('%s','now','-30 days') AS INTEGER)
-   - NUNCA compare `data_entrada` diretamente com uma string de data.
+   - NUNCA compare essas colunas diretamente com uma string de data.
 
-2. BOOLEANOS: `check_display` e `check_touch` são INTEGER 0/1, não TRUE/FALSE.
+2. BOOLEANOS: `check_display`, `check_touch` e `aprovado` são INTEGER 0/1,
+   não TRUE/FALSE.
 
 3. STATUS: valores realmente gravados pelo app são
    'Aberta', 'Pendente', 'Em Manutenção', 'Aguardando Retirada',
@@ -57,8 +79,13 @@ REGRAS DE DOMÍNIO (obrigatórias):
 4. TIPO_REGISTRO: 'OS' ou 'Orçamento' (com cedilha e til).
    - Prefira `tipo_registro = 'OS'` e `tipo_registro <> 'OS'` para evitar
      falhas de acentuação.
+   - Orçamento aprovado vira 'OS'. Quem continua 'Orçamento' está sem resposta
+     ou foi recusado.
 
-5. VALOR: REAL e NULLABLE. Sempre use COALESCE(valor, 0) em SUM/AVG.
+5. FATURAMENTO é o dinheiro recebido: SUM(valor_centavos) / 100.0 da tabela
+   `pagamentos`, pela `data_pagamento`.
+   - NUNCA use `ordens_servico.valor` para faturamento: é só o preço.
+   - `ordens_servico.valor` é REAL e NULLABLE: use COALESCE(valor, 0).
 
 6. MARCA_MODELO: campo concatenado — 'Modelo - Cor (Armazenamento)'.
    Não existe coluna `armazenamento_gb`. Para agrupar por família de aparelho
@@ -66,7 +93,8 @@ REGRAS DE DOMÍNIO (obrigatórias):
 
 7. AGREGUE, NÃO LISTE: prefira COUNT/SUM/AVG/GROUP BY a devolver linhas cruas.
 
-8. Só existem duas tabelas: `clientes` e `ordens_servico`.
+8. Só existem quatro tabelas: `clientes`, `ordens_servico`, `aprovacoes` e
+   `pagamentos`.
 ''';
 
 /// Prompt de sistema da ETAPA 1 (Text-to-SQL).
@@ -93,7 +121,7 @@ $notasDeDominioTelecell$restricaoPii
 
 EXEMPLO
 Pergunta: quanto faturei nos últimos 30 dias?
-SELECT ROUND(SUM(COALESCE(valor,0)),2) AS faturamento_total, COUNT(*) AS total_ordens FROM ordens_servico WHERE tipo_registro = 'OS' AND status IN ('Concluído','Concluída') AND data_entrada >= CAST(strftime('%s','now','-30 days') AS INTEGER)
+SELECT ROUND(COALESCE(SUM(valor_centavos),0)/100.0,2) AS faturamento_total, COUNT(DISTINCT ordem_id) AS total_ordens FROM pagamentos WHERE data_pagamento >= CAST(strftime('%s','now','-30 days') AS INTEGER)
 ''';
 }
 

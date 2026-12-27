@@ -23,7 +23,8 @@ O **Telecell Mobile** é um aplicativo mobile de alta performance desenvolvido e
 * **Checklist Técnico de Entrada:** Verificação inicial de estado físico do aparelho (teste de Display, Touchscreen, registro de Senha de Desbloqueio e IMEI).
 * **Fluxo de Status Dinâmico:** Acompanhamento do ciclo de vida do reparo:
   $$\text{Aberta / Pendente} \longrightarrow \text{Em Manutenção} \longrightarrow \text{Aguardando Retirada} \longrightarrow \text{Concluído}$$
-* **Cálculo Financeiro:** Registro de serviços executados e controle de valores finais por atendimento.
+* **Aprovação do Cliente:** O orçamento só sai de *Pendente* aprovado ou recusado. Aprovado, vira OS com o mesmo número; recusado, não é cobrado. Cobrar acima do aprovado exige nova aprovação.
+* **Pagamentos e Entrega:** Vários pagamentos por OS, em Pix, dinheiro, débito ou crédito. O aparelho só sai da loja quitado, e o faturamento soma o dinheiro recebido.
 
 ### 3. 👥 Gestão de Clientes
 * **Cadastro Integrado:** Vinculação automática ou cadastro rápido de clientes no momento da abertura da OS.
@@ -78,13 +79,15 @@ Telecell-Mobile/
 │   │   └── analista_controller.dart # Controlador reativo do agente
 │   ├── database/            # Camada de Dados e ORM Drift
 │   │   ├── README.md        # Documentação dedicada do esquema de banco de dados
-│   │   ├── app_database.dart   # Definição das Tabelas (Clientes, OrdensServico) e Queries
+│   │   ├── app_database.dart   # Tabelas (Clientes, OrdensServico, Aprovacoes, Pagamentos) e Queries
 │   │   └── app_database.g.dart # Código gerado automaticamente pelo Drift
+│   ├── regras/              # Regras da loja: dinheiro, aprovação, pagamento e entrega
 │   ├── screens/             # Módulos de Interface com o Usuário (UI)
 │   │   ├── dashboard_page.dart            # Painel principal e métricas
 │   │   ├── cadastro_os_page.dart          # Formulário de criação/edição de OS e OC
 │   │   ├── lista_ordens_page.dart         # Listagem unificada de OS e Clientes
-│   │   ├── detalhes_os_page.dart          # Visualização detalhada e troca de status
+│   │   ├── detalhes_os_page.dart          # Aprovação, conserto e entrega de uma OS
+│   │   ├── pagamentos_card.dart           # Total, pago e o que falta em uma OS
 │   │   ├── inteligencia_estoque_page.dart # Gráficos e recomendações Curva ABC
 │   │   ├── analista_ia_page.dart          # Interface de Chat com o Agente Analista
 │   │   └── configuracoes_ia_page.dart     # Configurações do motor de IA
@@ -131,6 +134,30 @@ O Drift converte a definição das entidades Dart para identificadores SQL em `s
 | `valor` | `REAL` | `NULLABLE` | Valor total cobrado pelo serviço (R$) |
 | `status` | `TEXT` | `DEFAULT 'Aberta'` | Valores: `'Aberta'`, `'Pendente'`, `'Em Manutenção'`, `'Aguardando Retirada'`, `'Concluído'`, `'Concluída'` |
 
+#### 3. Tabela `aprovacoes`
+Cada resposta do cliente a um valor. Só recebe linhas novas, então guarda o histórico.
+
+| Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador da resposta |
+| `ordem_id` | `INTEGER` | `FOREIGN KEY -> ordens_servico(id)` | OS ou orçamento respondido |
+| `origem` | `TEXT` | `NOT NULL` | `'balcao'`, `'orcamento'` ou `'novoValor'` |
+| `aprovado` | `INTEGER` | `NOT NULL` | 1 = aprovou, 0 = recusou |
+| `servico` | `TEXT` | `NOT NULL` | Serviço apresentado ao cliente |
+| `valor_centavos` | `INTEGER` | `NULLABLE` | Valor apresentado, em centavos |
+| `data_resposta` | `INTEGER` | `NOT NULL` | Data/Hora em Unix Epoch (segundos) |
+
+#### 4. Tabela `pagamentos`
+Dinheiro recebido. É a fonte do faturamento.
+
+| Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador do pagamento |
+| `ordem_id` | `INTEGER` | `FOREIGN KEY -> ordens_servico(id)` | OS que foi paga |
+| `valor_centavos` | `INTEGER` | `NOT NULL` | Valor recebido, em centavos |
+| `forma` | `TEXT` | `NOT NULL` | `'pix'`, `'dinheiro'`, `'debito'` ou `'credito'` |
+| `data_pagamento` | `INTEGER` | `NOT NULL` | Data/Hora em Unix Epoch (segundos) |
+
 ---
 
 ### 📐 Diagrama Entidade-Relacionamento (ERD)
@@ -138,6 +165,8 @@ O Drift converte a definição das entidades Dart para identificadores SQL em `s
 ```mermaid
 erDiagram
     CLIENTES ||--o{ ORDENS_SERVICO : "1 : N (possui)"
+    ORDENS_SERVICO ||--o{ APROVACOES : "1 : N (respostas)"
+    ORDENS_SERVICO ||--o{ PAGAMENTOS : "1 : N (recebidos)"
     CLIENTES {
         int id PK "Auto Increment"
         string nome "NotNull"
@@ -159,12 +188,29 @@ erDiagram
         real valor "Valor final R$"
         string status "Aberta | Pendente | Em Manutenção | Aguardando Retirada | Concluído"
     }
+    APROVACOES {
+        int id PK "Auto Increment"
+        int ordem_id FK "Ref: ordens_servico(id)"
+        string origem "balcao | orcamento | novoValor"
+        int aprovado "0 = Recusou | 1 = Aprovou"
+        string servico "Apresentado ao cliente"
+        int valor_centavos "Centavos"
+        int data_resposta "Unix Epoch (segundos)"
+    }
+    PAGAMENTOS {
+        int id PK "Auto Increment"
+        int ordem_id FK "Ref: ordens_servico(id)"
+        int valor_centavos "Centavos"
+        string forma "pix | dinheiro | debito | credito"
+        int data_pagamento "Unix Epoch (segundos)"
+    }
 ```
 
 ---
 
 ### ⚡ Queries & Agregadores Notáveis
 
+- **Regras da Loja:** aprovar, recusar, receber e entregar são operações do `AppDatabase`. Cada uma relê a OS e grava na mesma transação, então uma tela desatualizada não desfaz o que outra gravou.
 - **Junções de Tabelas (Inner Join):** `listarOrdensComCliente()` realiza o `INNER JOIN` entre `ordens_servico` e `clientes`, mapeando o resultado para a classe auxiliar `OrdemComCliente`.
 - **Filtros Dinâmicos:** `buscarOrdens()` efetua buscas combinadas utilizando `LIKE '%termo%'` no nome do cliente e verificação exata de status.
 - **Agrupamento de BI (Curva ABC):** `obterVolumePorModelo()` executa uma query agregada (`selectOnly`) com `groupBy([marca_modelo])` e contagem `count()`, ordenando os modelos de maior demanda para o cálculo da Curva ABC.

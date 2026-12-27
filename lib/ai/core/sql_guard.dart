@@ -45,7 +45,9 @@ class ConsultaSegura {
 class SqlGuard {
   SqlGuard._();
 
-  static const Set<String> _tabelasPermitidas = {'clientes', 'ordens_servico'};
+  static const Set<String> _tabelasPermitidas = {
+    'clientes', 'ordens_servico', 'aprovacoes', 'pagamentos',
+  };
 
   /// Palavras que caracterizam escrita, DDL ou fuga do sandbox.
   static const Set<String> _palavrasProibidas = {
