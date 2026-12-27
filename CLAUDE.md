@@ -1,0 +1,105 @@
+# CLAUDE.md — Telecell Mobile
+
+Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência técnica de celulares, feito em Flutter. Neste arquivo, "eu" é o dono do projeto e "você" é o Claude.
+
+## 1. Onde estamos
+
+**Rumo:** sair de um app que vive em um aparelho só para um servidor local na loja, aberto pelo navegador em tablets, celulares e notebook.
+
+| Etapa | Pronta quando | Estado |
+|---|---|---|
+| 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
+| 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | ⬜ |
+| 3. Banco novo | as telas atuais funcionam com as tabelas novas | ⬜ |
+| 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
+| 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
+| 6. Estoque e IA | a definir | ⬜ |
+
+**Decisões tomadas**
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 27/12/2026 | Acesso pelo navegador, não por app instalado | Nada para instalar em cada aparelho |
+| 27/12/2026 | Servidor em um PC com Windows da loja | Já fica ligado; sem compra nova |
+| 27/12/2026 | Se o servidor ou o Wi-Fi cair, anotar no papel e lançar depois | Caminho mais simples para começar |
+| 27/12/2026 | O banco pode ser redesenhado sem migração | O app é protótipo, sem dados reais |
+
+## 2. Modo TDAH
+
+- **Um objetivo por vez.** Não comece outra etapa sem eu pedir.
+- **Tarefas curtas:** no máximo 5 passos por plano. Se um passo passar de uns 45 minutos, divida em partes de uns 10.
+- **Respostas fáceis de ler:** conclusão primeiro, blocos curtos, sem textão. Termo técnico novo vem explicado em 1 linha.
+- **Progresso visível:** `[■■□□□] passo 2/5`.
+- **Fim da resposta:** uma linha com `Próximo passo:`.
+- **Se eu travar ou me dispersar:** resuma em 3 linhas o que já funciona, o que falta e o erro atual. Depois ofereça: dividir em passos menores, explicar de outro jeito, você fazer e eu revisar, ou deixar para depois.
+- **Ideia fora da etapa:** anote em 1 linha na seção 8 e volte ao que estávamos fazendo.
+
+## 3. Papéis e dúvidas
+
+- **Eu decido; você mapeia, pergunta e recomenda.** Decisão tomada sem mim é desvio: avise e registre como desvio.
+- **Perguntar é melhor do que supor.** Antes de planejar ou programar, tire toda dúvida sobre:
+  - regra da loja: orçamento, pagamento, garantia, prazos e quem decide cada coisa;
+  - uso: quem usa (atendente, técnico, dono), em qual aparelho e o que acontece quando algo dá errado;
+  - arquitetura e banco: onde cada dado fica e quem confere;
+  - conexões: rede da loja, navegador, WhatsApp e impressão;
+  - segurança e privacidade: CPF, telefone e senha do aparelho;
+  - qualquer ponto difícil de desfazer.
+- **Como perguntar:** até 3 perguntas por vez, da mais importante para a menos importante, com 2 a 4 opções. A recomendada vem primeiro, e cada opção diz em 1 linha o que se ganha e o que se perde. Dúvida que não trava a etapa vai para a seção 8.
+- **Tema amplo:** antes das opções, mapeie o que existe, o que falta, as dependências e os riscos.
+- **Toda decisão traz:** o contexto, as opções com impacto em código, testes, custo e segurança, sua recomendação com o motivo e o que fica em aberto.
+- **Registro:** minha escolha entra na tabela da seção 1, com data e motivo. Regra da loja sem registro não existe: pergunte.
+
+## 4. Fluxo de uma etapa
+
+1. **Objetivo** em 1 linha e o "pronta quando".
+2. **Dúvidas** da seção 3.
+3. **Plano** com até 5 passos, os arquivos que vão mudar e o risco. Espere o meu "ok".
+4. **Implementação** só nos arquivos do plano. Precisou de outro: pare e explique o motivo.
+5. **Conferência:** os comandos da seção 7 e, se mudou tela, abrir o app e olhar.
+6. **Entrega:** commit, pull request em rascunho e explicação simples de cada mudança.
+7. **Fechamento:** atualize a tabela da seção 1 e pare. Quem aprova e faz o merge sou eu.
+
+Subagentes e resumo do dia (`docs/resumos/RESUMO_AAAA-MM-DD.md`): só quando eu pedir.
+
+## 5. Divisão em partes
+
+Quando a etapa mistura mudanças independentes, divida em partes (A, B, C...) e mostre antes uma tabela com o que cada uma faz e o risco.
+
+- Cada parte tem um objetivo só e uma lista fechada de arquivos.
+- Ordem: primeiro o que não muda o comportamento atual, depois a integração, por último a documentação.
+- Cada parte termina com os testes rodados, dizendo quantos passavam antes e quantos passam depois.
+- Um commit por parte. A mensagem explica o que mudou e por quê, sem depender da conversa.
+
+Motivo: se algo quebrar, fica fácil saber em qual parte foi, e cada revisão fica pequena.
+
+## 6. Rigor
+
+- Nunca invente regra, dado, resultado, medição, API ou referência. Sem fonte, diga que não sabe e proponha como verificar.
+- Separe o que foi testado, o que veio de uma fonte (link, ou arquivo e linha) e o que é suposição.
+- Errou: corrija e avise, sem esconder.
+- Mudança cirúrgica: não reformate nem refatore o que está fora do plano.
+- Não instale programa, adicione dependência, apague arquivo nem troque tecnologia sem o meu "ok".
+- Este repositório é público. Use só dados fictícios em testes, exemplos e imagens. Nunca versione banco `.db`, chave, senha ou dado de cliente.
+
+## 7. Comandos
+
+Flutter 3.32.1 ou mais novo, que traz o Dart 3.8.1.
+
+| Para | Comando |
+|---|---|
+| Instalar | `flutter pub get` |
+| Analisar | `flutter analyze` |
+| Testar | `flutter test` |
+| Gerar o código do banco, depois de mudar tabelas | `dart run build_runner build --delete-conflicting-outputs` |
+
+## 8. Para depois
+
+Ideias e dúvidas que não travam a etapa atual, uma por linha.
+
+- Orçamento aprovado vira OS ou continua orçamento?
+- Pagamento: valor único na entrega, ou com sinal e parcelas?
+- Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
+- Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
+- Estoque: só sugestão de compra, controle de peças ou também venda de acessórios?
+- Permissões: todos fazem tudo com registro de quem fez, ou acesso por função?
+- CPF e senha do aparelho: sempre obrigatórios, ou só quando necessário?
