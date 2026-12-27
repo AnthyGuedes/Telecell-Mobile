@@ -34,14 +34,11 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | Formas de pagamento: Pix, dinheiro, débito e crédito. Cartão conta no dia da compra, pelo valor cheio | Lançamento simples, sem descontar a taxa da maquininha |
 | 27/12/2026 | OS aberta direto no balcão nasce com o valor combinado como aprovado | O cliente já combinou na hora |
 | 27/12/2026 | Pagamento errado ou devolvido pode ser excluído antes da entrega; OS com pagamento não pode ser apagada | Corrige engano sem sumir com dinheiro do faturamento |
-
-**Desvios a confirmar** (escolhas do Claude na etapa 2, sem me perguntar)
-
-- A aprovação não volta atrás: a tela pergunta "O cliente aprovou?" antes, e a OS não retorna para "Pendente". O orçamento recusado pode ser reaberto.
-- Pagamento só entra depois da aprovação, e nunca acima do que falta.
-- O texto "Orçamento Aprovado:" não entra mais no campo do serviço; a tabela de aprovações guarda isso.
-- Tocar no status "Aguardando Retirada" faz o mesmo que "Concluir Reparo"; antes, o que estava digitado se perdia.
-- Ticket médio é o dinheiro recebido dividido pelas OS que tiveram pagamento no período.
+| 27/12/2026 | A aprovação não volta atrás: a tela pergunta "O cliente aprovou?" antes, e a OS não retorna para "Pendente". O orçamento recusado pode ser reaberto | O que foi combinado com o cliente fica registrado |
+| 27/12/2026 | Pagamento só entra depois da aprovação, e nunca acima do que falta | Só se recebe o que foi combinado |
+| 27/12/2026 | A aprovação fica na tabela de aprovações; o texto "Orçamento Aprovado:" não entra mais no campo do serviço | Cada aprovação guarda valor e data, e o campo guarda só o serviço |
+| 27/12/2026 | Tocar no status "Aguardando Retirada" faz o mesmo que "Concluir Reparo" | O que foi digitado não se perde |
+| 27/12/2026 | Ticket médio é o dinheiro recebido dividido pelas OS que tiveram pagamento no período | Acompanha a regra do faturamento |
 
 ## 2. Modo TDAH
 
