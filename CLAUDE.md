@@ -122,6 +122,7 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Painel: mostrar quanto entrou no mês?
 - Lista e painel ainda escrevem "R$ 1250.00"; trocar por "R$ 1.250,00".
 - Devolução de parte do dinheiro: hoje é excluir o pagamento e lançar o valor certo, que fica com a data de hoje.
+- Lançar depois o que foi anotado no papel: a OS e o pagamento ficam com a data de hoje. Deixar informar a data certa?
 - Documentos que ainda falam de duas tabelas: `lib/database/README.md` e a linha 129 do guia da IA.
 - IA na nuvem: a trava de dados pessoais tem uma falha; corrigir antes de usar o Gemini.
 - Cadastro: "Puxar Dados" erra nomes com parênteses, como "iPhone SE (2020)".
