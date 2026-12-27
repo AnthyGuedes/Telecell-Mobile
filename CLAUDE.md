@@ -9,7 +9,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | Etapa | Pronta quando | Estado |
 |---|---|---|
 | 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
-| 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | ⬜ |
+| 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em planejamento |
 | 3. Banco novo | as telas atuais funcionam com as tabelas novas | ⬜ |
 | 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
 | 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
@@ -23,6 +23,12 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | Servidor em um PC com Windows da loja | Já fica ligado; sem compra nova |
 | 27/12/2026 | Se o servidor ou o Wi-Fi cair, anotar no papel e lançar depois | Caminho mais simples para começar |
 | 27/12/2026 | O banco pode ser redesenhado sem migração | O app é protótipo, sem dados reais |
+| 27/12/2026 | Orçamento aprovado vira OS, com o mesmo número | Um registro só, do orçamento à entrega |
+| 27/12/2026 | Uma OS pode ter vários pagamentos, cada um com valor, forma e data | Cobre sinal, parcelas e formas diferentes |
+| 27/12/2026 | O aparelho só sai da loja quitado | Nada sai fiado |
+| 27/12/2026 | Valor acima do aprovado exige nova aprovação do cliente; desconto passa direto | Orçamento aprovado só muda por acordo ([CDC, art. 40, § 2º](https://www.tjdft.jus.br/institucional/imprensa/campanhas-e-produtos/direito-facil/edicao-semanal/pratica-abusiva-servico-sem-orcamento)) |
+| 27/12/2026 | Orçamento recusado não é cobrado, e o valor orçado fica guardado | Regra geral do órgão de defesa do consumidor ([Decon/MPCE](https://mpce.mp.br/decon/duvidas/servicos/cobranca-por-orcamento-e-legal/)) |
+| 27/12/2026 | Faturamento é o dinheiro recebido, na data de cada pagamento | Bate com o caixa |
 
 ## 2. Modo TDAH
 
@@ -100,8 +106,10 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Servidor: em Dart, reaproveitando as regras e o banco do app, ou em outra tecnologia?
 - IA: fica em pausa até as regras estarem certas, ou volta antes? No navegador, a IA no aparelho exige HTTPS (conexão com certificado).
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
-- Orçamento aprovado vira OS ou continua orçamento?
-- Pagamento: valor único na entrega, ou com sinal e parcelas?
+- Orçamento separado em peça e mão de obra, como pede o art. 40 do CDC: entra no banco novo, na etapa 3?
+- Painel: mostrar quanto entrou no mês?
+- IA na nuvem: a trava de dados pessoais tem uma falha; corrigir antes de usar o Gemini.
+- Cadastro: "Puxar Dados" erra nomes com parênteses, como "iPhone SE (2020)".
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
 - Estoque: só sugestão de compra, controle de peças ou também venda de acessórios?
