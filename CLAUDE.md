@@ -141,6 +141,7 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - CPF: hoje aceita qualquer número. Conferir se tem 11 números e se é válido?
 - Busca: procurar também pelo IMEI?
 - Aparelho que já tem uma OS aberta: avisar antes de abrir outra?
+- Tocar duas vezes em "Cadastrar" antes de a gravação terminar cria duas OS; travar o botão na etapa 4, em que a rede deixa a gravação mais lenta.
 - No navegador com leitor de tela ligado, tocar na sugestão de modelo abre a lista de armazenamento; conferir na etapa 5.
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
