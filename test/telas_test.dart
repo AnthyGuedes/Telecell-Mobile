@@ -1,20 +1,41 @@
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aoo_clientes/dados/loja.dart';
 import 'package:aoo_clientes/database/app_database.dart';
 import 'package:aoo_clientes/main.dart';
+import 'package:aoo_clientes/servidor/servidor.dart';
+
+import 'apoio.dart';
 
 void main() {
   late AppDatabase db;
   late int cliente;
+  late DateTime relogio;
+  late Navegador pc; // o dono, no PC do servidor
+  late Navegador aqui; // Ana, no aparelho em que o teste toca
+  late Navegador outro; // Beto, em outro aparelho
 
   // Cada teste usa bancos em memória separados, então o aviso não se aplica.
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() async {
     db = AppDatabase.comConexao(NativeDatabase.memory());
-    AppDatabase.atual = db;
+    relogio = DateTime(2026, 12, 28, 10);
+    final servidor = Servidor(db, cofre: cofreRapido, agora: () => relogio);
+    pc = Navegador(servidor, noPc: true);
+    aqui = Navegador(servidor);
+    outro = Navegador(servidor);
+    await pc.fazer('criarDono', {'nome': 'Dono Teste', 'senha': senhaDeTeste});
+    for (final nome in ['Ana', 'Beto']) {
+      await pc.fazer('criarPerfil', {'nome': nome, 'senha': senhaDeTeste});
+    }
+    await aqui.entrar('Ana');
+    await outro.entrar('Beto');
+    Loja.atual = Loja.com(aqui);
+    await Loja().conhecer();
     cliente = await db.inserirCliente(ClientesCompanion.insert(
       nome: 'Cliente Teste',
       telefone: '55999990000',
@@ -34,10 +55,35 @@ void main() {
     return tester.state<NavigatorState>(find.byType(Navigator));
   }
 
+  /// Texto fora das fontes do app faz o navegador buscar outra na internet.
+  void conferirFonte(WidgetTester tester) {
+    void visitar(RenderObject objeto) {
+      if (objeto is RenderParagraph) {
+        expect(objeto.text.style?.fontFamily, anyOf('Roboto', 'MaterialIcons'),
+            reason: objeto.text.toPlainText());
+      }
+      objeto.visitChildren(visitar);
+    }
+
+    visitar(tester.renderObject(find.byType(MaterialApp)));
+  }
+
   Future<void> tocar(WidgetTester tester, Finder alvo) async {
     await tester.ensureVisible(alvo);
     await tester.pumpAndSettle();
     await tester.tap(alvo);
+    await tester.pumpAndSettle();
+    conferirFonte(tester);
+  }
+
+  /// Toca em um botão que confere senha. O cálculo dela faz pausas, e no teste
+  /// o relógio só anda quando se manda.
+  Future<void> tocarComSenha(WidgetTester tester, Finder alvo) async {
+    await tocar(tester, alvo);
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 1));
+    }
     await tester.pumpAndSettle();
   }
 
@@ -161,10 +207,12 @@ void main() {
       await gravar('OS');
       await orcar(tester);
       await tocar(tester, find.text('Modelo X - Azul (64GB)'));
-      expect(find.widgetWithText(TextFormField, '1234'), findsOneWidget);
+      // A senha antiga não aparece: só o aviso de que ela será repetida.
+      expect(find.text('Vazio: usa a senha da última vez'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '1234'), findsNothing);
 
       await tocar(tester, find.text('Outro aparelho'));
-      expect(find.widgetWithText(TextFormField, '1234'), findsNothing);
+      expect(find.text('Vazio: usa a senha da última vez'), findsNothing);
       await digitar(tester, 'Modelo (ex: iPhone 13)', 'Modelo Y');
       await digitar(tester, 'Cor (ex: Azul, Preto)', 'Preto');
       await digitar(tester, 'Senha Desbloqueio', '5678');
@@ -233,6 +281,19 @@ void main() {
       expect(find.text('Vincular Cliente'), findsNothing);
       expect(find.text('Cliente Teste'), findsOneWidget);
       expect((await db.listarClientes()).single.telefone, '55999990000');
+    });
+
+    testWidgets('tocar duas vezes em cadastrar cria uma OS só', (tester) async {
+      await orcar(tester);
+      await digitar(tester, 'Modelo (ex: iPhone 13)', 'Modelo X');
+      await digitar(tester, 'Cor (ex: Azul, Preto)', 'Azul');
+      await digitar(tester, 'Senha Desbloqueio', '1234');
+      final botao = find.text('Registrar Orçamento');
+      await tester.ensureVisible(botao);
+      await tester.tap(botao);
+      await tester.tap(botao);
+      await tester.pumpAndSettle();
+      expect(await db.listarOrdensComCliente(), hasLength(1));
     });
 
     testWidgets('valor que não dá para entender não é salvo', (tester) async {
@@ -413,8 +474,9 @@ void main() {
       await tocar(tester, find.text('Confirmar Entrega'));
       expect((await ler(id)).ordem.status, 'Concluído');
 
-      // Entregue: os pagamentos aparecem, mas ninguém mexe neles.
-      expect(find.textContaining('Crédito'), findsOneWidget);
+      // Entregue: os pagamentos aparecem, mas ninguém mexe neles. O segundo
+      // texto é o de quem recebeu.
+      expect(find.textContaining('Crédito'), findsNWidgets(2));
       expect(find.byTooltip('Excluir pagamento'), findsNothing);
     });
 
@@ -493,6 +555,160 @@ void main() {
       await tocar(tester, find.byTooltip('Excluir pagamento'));
       await tocar(tester, find.text('Excluir'));
       expect(await db.listarPagamentos(id), isEmpty);
+    });
+
+    testWidgets('OS aberta em outro aparelho: dá para ver, não para mudar', (tester) async {
+      final id = await gravar('Orçamento');
+      final delas = await outro.fazer('travar', {'ordemId': id});
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/detalhes-os', arguments: await ler(id));
+      await tester.pumpAndSettle();
+      expect(find.text('Beto está com esta OS aberta. Você pode ver, mas não mudar.'), findsOneWidget);
+      expect(find.text('Liberar para Mim'), findsNothing); // só o dono
+      expect(find.text('Salvar'), findsNothing);
+      await tester.tap(find.text('Recusar'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('informe o diagnóstico'), findsNothing);
+
+      await outro.fazer('soltarTrava', {'ordemId': id, 'trava': delas['trava']});
+      await tocar(tester, find.text('Tentar de Novo'));
+      expect(find.textContaining('está com esta OS aberta'), findsNothing);
+      await aprovar(tester, valor: '100');
+      expect((await ler(id)).ordem.status, 'Em Manutenção');
+
+      // Fechar a tela solta a OS na hora.
+      expect((await outro.fazer('travar', {'ordemId': id}))['ocupadaPor'], 'Ana');
+      navegador.pop();
+      await tester.pumpAndSettle();
+      expect((await outro.fazer('travar', {'ordemId': id}))['ocupadaPor'], isNull);
+    });
+
+    testWidgets('aparelho que dormiu mostra o que o outro mudou', (tester) async {
+      final id = await abrirOrcamento(tester);
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Digitado aqui');
+
+      // Com a tela aberta, o sinal mantém a trava.
+      relogio = relogio.add(const Duration(seconds: 50));
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      relogio = relogio.add(const Duration(seconds: 50));
+      expect((await outro.fazer('travar', {'ordemId': id}))['ocupadaPor'], 'Ana');
+
+      // Dormiu: o outro muda a OS e solta.
+      relogio = relogio.add(const Duration(seconds: 50));
+      final trava = {'ordemId': id, 'trava': (await outro.fazer('travar', {'ordemId': id}))['trava']};
+      await outro.fazer('salvarProposta', {...trava, 'servico': 'Do Beto', 'valor': 5000});
+      await outro.fazer('soltarTrava', trava);
+
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Esta OS mudou em outro aparelho'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Do Beto'), findsOneWidget);
+      await aprovar(tester, valor: '60');
+      expect((await ler(id)).ordem.valorCentavos, 6000);
+    });
+
+    testWidgets('gravar com a tela antiga é recusado e mostra os dados atuais', (tester) async {
+      final id = await abrirOrcamento(tester);
+      relogio = relogio.add(const Duration(seconds: 61));
+      final trava = {'ordemId': id, 'trava': (await outro.fazer('travar', {'ordemId': id}))['trava']};
+      await outro.fazer('aprovarOrcamento', {...trava, 'servico': 'Do Beto', 'valor': 5000});
+
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Daqui');
+      await tocar(tester, find.text('Recusar'));
+      expect(find.text('Beto está com esta OS aberta. Nada foi gravado.'), findsOneWidget);
+      expect((await ler(id)).ordem.status, 'Em Manutenção');
+      expect(find.text('OS #$id'), findsOneWidget);
+    });
+
+    testWidgets('a senha só aparece ao tocar, e fica anotado quem viu', (tester) async {
+      final id = await gravar('OS', centavos: 0, senha: '0,1,2,5');
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/detalhes-os', arguments: (await Loja().listarOrdensComCliente()).single);
+      await tester.pumpAndSettle();
+      expect(find.text('0,1,2,5'), findsNothing);
+      expect(find.text('Padrão Visual:'), findsNothing);
+
+      await tocar(tester, find.text('Ver Senha'));
+      expect(find.text('0,1,2,5'), findsOneWidget);
+      expect(find.text('Padrão Visual:'), findsOneWidget);
+      expect(find.text('Viu a senha do aparelho'), findsOneWidget);
+      expect(find.text('Ana • 28/12/2026 às 10:00'), findsOneWidget);
+      await tocar(tester, find.text('Esconder'));
+      expect(find.text('0,1,2,5'), findsNothing);
+      expect(id, isPositive);
+    });
+  });
+
+  group('entrada', () {
+    testWidgets('acesso encerrado fecha as telas e pede para entrar', (tester) async {
+      await gravar('OS', centavos: 0);
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/lista-ordens', arguments: 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Modelo X - Azul (64GB)'), findsOneWidget);
+
+      await pc.fazer('encerrarAcesso', {'perfilId': Loja().perfil!.id});
+      await tester.pump(const Duration(seconds: 15)); // a lista se atualiza sozinha
+      await tester.pumpAndSettle();
+      expect(find.text('Modelo X - Azul (64GB)'), findsNothing);
+      expect(find.textContaining('foi encerrado'), findsOneWidget);
+
+      await digitar(tester, 'Nome', 'ana');
+      await digitar(tester, 'Senha', 'senha-errada');
+      await tocarComSenha(tester, find.text('Entrar'));
+      expect(find.text('Nome ou senha errados.'), findsOneWidget);
+      await digitar(tester, 'Senha', senhaDeTeste);
+      await tocarComSenha(tester, find.text('Entrar'));
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+      expect(find.text('Analista de Dados'), findsNothing);
+
+      await tocar(tester, find.byTooltip('Meu perfil'));
+      expect(find.text('Perfis da equipe'), findsNothing); // só o dono
+      await tocar(tester, find.text('Sair deste aparelho'));
+      expect(find.text('Entrar'), findsOneWidget);
+    });
+
+    testWidgets('o dono cria perfil, solta um preso e vê o que foi apagado', (tester) async {
+      Loja.atual = Loja.com(pc);
+      await Loja().conhecer();
+      await abrirApp(tester);
+      await tocar(tester, find.byTooltip('Meu perfil'));
+      await tocar(tester, find.text('Perfis da equipe'));
+      expect(find.textContaining('Aberto em Celular Android (Chrome)'), findsNWidgets(3));
+
+      await tocar(tester, find.text('Novo Perfil'));
+      await digitar(tester, 'Nome', 'Ana');
+      await digitar(tester, 'Senha nova', senhaDeTeste);
+      await digitar(tester, 'Repita a senha nova', 'diferente');
+      await tocar(tester, find.text('Criar'));
+      expect(find.text('As senhas não são iguais'), findsOneWidget);
+      await digitar(tester, 'Repita a senha nova', senhaDeTeste);
+      await tocarComSenha(tester, find.text('Criar'));
+      expect(find.text('Já existe o perfil Ana.'), findsOneWidget);
+      await digitar(tester, 'Nome', 'Caio');
+      await tocarComSenha(tester, find.text('Criar'));
+      expect(find.text('Caio'), findsOneWidget);
+
+      await tocar(tester, find.byTooltip('Opções de Ana'));
+      await tocar(tester, find.text('Encerrar acesso'));
+      await tocar(tester, find.text('Encerrar'));
+      expect((await aqui.pedir('listarClientes')).$1, 401);
+      expect(find.text('Encerrou o acesso de Ana'), findsOneWidget);
+    });
+
+    testWidgets('sem servidor, avisa e deixa tentar de novo', (tester) async {
+      aqui.semRede = true;
+      // Como no app: a tela já está aberta quando a resposta chega.
+      Loja.atual = Loja.com(aqui);
+      await tester.pumpWidget(const GestorOsApp());
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await Loja().conhecer();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Não achei o servidor da loja'), findsOneWidget);
+      aqui.semRede = false;
+      await tocar(tester, find.text('Tentar de Novo'));
+      expect(find.text('Olá, Ana!'), findsOneWidget);
     });
   });
 }

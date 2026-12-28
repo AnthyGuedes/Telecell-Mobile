@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../dados/loja.dart';
 import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import 'pagamentos_card.dart';
+import 'registros_card.dart';
 
 class DetalhesOsPage extends StatefulWidget {
   const DetalhesOsPage({super.key});
@@ -12,7 +16,13 @@ class DetalhesOsPage extends StatefulWidget {
 }
 
 class _DetalhesOsPageState extends State<DetalhesOsPage> {
-  final AppDatabase _db = AppDatabase();
+  final Loja _loja = Loja();
+
+  // Só quem travou a OS consegue mudar
+  OrdemTravada? _travada;
+  String? _ocupadaPor;
+  Timer? _sinal;
+  bool _gravando = false;
   
   OrdemComCliente? _item;
   bool _carregando = true;
@@ -21,6 +31,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   Aprovacao? _aprovacao; // Último valor que o cliente aprovou
   Aprovacao? _recusa; // Último valor que o cliente recusou
   List<OrdemComCliente> _outrosConsertos = []; // Do mesmo aparelho
+  List<RegistroLido> _registros = [];
+  String? _senha; // Só depois de alguém tocar para ver
 
   SaldoOrdem get _saldo => calcularSaldo(_item!.ordem, _pagamentos);
 
@@ -42,13 +54,16 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       if (args is OrdemComCliente) {
         _item = args;
         _preencherCampos(args.ordem);
-        _recarregarDados();
+        _abrir();
+        _sinal = Timer.periodic(const Duration(seconds: 20), (_) => _darSinal());
       }
     }
   }
 
   @override
   void dispose() {
+    _sinal?.cancel();
+    _soltar();
     _servicoController.dispose();
     _valorController.dispose();
     _propServicoController.dispose();
@@ -66,38 +81,77 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     _propValorController.text = valor;
   }
 
+  // Trava a OS para este aparelho e mostra os dados atuais. Se outra pessoa
+  // está com ela, dá para ver, mas não para mudar.
+  Future<void> _abrir({bool tomar = false}) async {
+    final id = _item!.ordem.id;
+    try {
+      final resposta = await _loja.travar(id, tomar: tomar);
+      if (!mounted) {
+        if (resposta.travada != null) await _loja.soltarTrava(resposta.travada!);
+        return;
+      }
+      _travada = resposta.travada;
+      _ocupadaPor = resposta.ocupadaPor;
+    } on RegraException catch (e) {
+      if (!mounted) return;
+      _travada = null;
+      _mostrarSnackBar(e.motivo);
+    }
+    await _recarregarDados();
+  }
+
+  // Avisa o servidor que a OS continua aberta aqui. Se o aparelho dormiu e a
+  // trava foi solta, trava de novo e mostra o que mudou nesse tempo.
+  Future<void> _darSinal() async {
+    final travada = _travada;
+    if (travada == null) return;
+    try {
+      if (await _loja.renovarTrava(travada) || !mounted || _travada != travada) return;
+      final antes = _item!.ordem;
+      await _abrir();
+      if (mounted && _item!.ordem != antes) {
+        _mostrarSnackBar('Esta OS mudou em outro aparelho. Confira os dados antes de salvar.');
+      }
+    } on RegraException {
+      // Sem rede agora: o próximo sinal tenta de novo.
+    }
+  }
+
+  Future<void> _soltar() async {
+    final travada = _travada;
+    _travada = null;
+    if (travada == null) return;
+    try {
+      await _loja.soltarTrava(travada);
+    } on RegraException {
+      // Sem rede, a trava solta sozinha em 1 minuto.
+    }
+  }
+
   Future<void> _recarregarDados() async {
     if (_item == null) return;
 
     try {
-      // Busca ordens atualizadas
-      final ordens = await _db.listarOrdensComCliente();
       final id = _item!.ordem.id;
-      final atualizado = ordens.where((o) => o.ordem.id == id).firstOrNull;
-      if (atualizado == null) {
+      final detalhes = await _loja.detalhesDaOrdem(id);
+      if (!mounted) return;
+      if (detalhes == null) {
         // Dá para apagar esta OS pela lista de outros consertos do aparelho
-        if (!mounted) return;
         _mostrarSnackBar('A Ordem #$id não existe mais.');
         Navigator.pop(context, true);
         return;
       }
-      final pagamentos = await _db.listarPagamentos(id);
-      final aprovacao = await _db.ultimaResposta(id, aprovado: true);
-      final recusa = await _db.ultimaResposta(id, aprovado: false);
-
-      if (!mounted) return;
       setState(() {
         // Registrar um pagamento não muda a OS, então não apaga o que o
         // técnico já digitou no formulário.
-        if (atualizado.ordem != _item!.ordem) _preencherCampos(atualizado.ordem);
-        _item = atualizado;
-        _pagamentos = pagamentos;
-        _aprovacao = aprovacao;
-        _recusa = recusa;
-        _outrosConsertos = [
-          for (final o in ordens)
-            if (o.aparelho.id == atualizado.aparelho.id && o.ordem.id != id) o,
-        ];
+        if (detalhes.ordem.ordem != _item!.ordem) _preencherCampos(detalhes.ordem.ordem);
+        _item = detalhes.ordem;
+        _pagamentos = detalhes.pagamentos;
+        _aprovacao = detalhes.aprovacao;
+        _recusa = detalhes.recusa;
+        _outrosConsertos = detalhes.outrosConsertos;
+        _registros = detalhes.registros;
         _carregando = false;
       });
     } catch (e) {
@@ -108,18 +162,37 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   }
 
   // Grava, avisa e recarrega. Se uma regra da loja impedir, o aviso é o motivo.
-  Future<void> _gravar(Future<void> Function() operacao, String sucesso) async {
+  Future<void> _gravar(Future<void> Function(OrdemTravada os) operacao, String sucesso) async {
+    final travada = _travada;
+    if (travada == null || _gravando) return;
+    setState(() => _gravando = true);
     var aviso = sucesso;
+    var gravou = false;
     try {
-      await operacao();
+      await operacao(travada);
+      gravou = true;
     } on RegraException catch (e) {
       aviso = e.motivo;
     } catch (e) {
       aviso = 'Erro ao gravar: $e';
     }
     if (!mounted) return;
+    // Quem perdeu a trava precisa travar de novo, e só então vê os dados.
+    await (gravou ? _recarregarDados() : _abrir());
+    if (!mounted) return;
+    setState(() => _gravando = false);
     _mostrarSnackBar(aviso);
-    await _recarregarDados();
+  }
+
+  Future<void> _verSenha() async {
+    try {
+      final senha = await _loja.verSenha(_item!.ordem.id);
+      if (!mounted) return;
+      setState(() => _senha = senha);
+      await _recarregarDados();
+    } on RegraException catch (e) {
+      if (mounted) _mostrarSnackBar(e.motivo);
+    }
   }
 
   // Confirma o que o cliente aprovou, porque a aprovação não volta atrás.
@@ -153,8 +226,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   Future<void> _handleSalvarProposta() async {
     if (!_propFormKey.currentState!.validate()) return;
     await _gravar(
-      () => _db.salvarProposta(
-        _item!.ordem.id,
+      (os) => _loja.salvarProposta(
+        os,
         servico: _propServicoController.text.trim(),
         valorCentavos: lerCentavos(_propValorController.text)!,
       ),
@@ -170,7 +243,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     final valor = lerCentavos(_propValorController.text)!;
     if (!await _clienteAprovou(servico, valor)) return;
     await _gravar(
-      () => _db.aprovarOrcamento(id, servico: servico, valorCentavos: valor),
+      (os) => _loja.aprovarOrcamento(os, servico: servico, valorCentavos: valor),
       'Orçamento aprovado! Agora é a OS #$id, em manutenção.',
     );
   }
@@ -189,7 +262,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       return;
     }
     await _gravar(
-      () => _db.recusarOrcamento(_item!.ordem.id, diagnostico: diagnostico, valorCentavos: valor),
+      (os) => _loja.recusarOrcamento(os, diagnostico: diagnostico, valorCentavos: valor),
       'Orçamento recusado! Aparelho disponível para retirada.',
     );
   }
@@ -210,7 +283,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     }
     if (!await _clienteAprovou(servico, valor)) return;
     await _gravar(
-      () => _db.aprovarNovoValor(_item!.ordem.id, servico: servico, valorCentavos: valor),
+      (os) => _loja.aprovarNovoValor(os, servico: servico, valorCentavos: valor),
       'Novo valor aprovado!',
     );
   }
@@ -218,15 +291,14 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   // Salva o serviço executado e valor final e disponibiliza para retirada
   Future<void> _finalizarServico() async {
     if (!_formKey.currentState!.validate()) return;
-    final id = _item!.ordem.id;
     final servico = _servicoController.text.trim();
     final valor = lerCentavos(_valorController.text)!;
     final passou = _passaDoAprovado(valor);
     if (passou && !await _clienteAprovou(servico, valor)) return;
     await _gravar(
-      () async {
-        if (passou) await _db.aprovarNovoValor(id, servico: servico, valorCentavos: valor);
-        await _db.concluirReparo(id, servico: servico, valorCentavos: valor);
+      (os) async {
+        if (passou) await _loja.aprovarNovoValor(os, servico: servico, valorCentavos: valor);
+        await _loja.concluirReparo(os, servico: servico, valorCentavos: valor);
       },
       'Serviço concluído! Disponibilizado para retirada.',
     );
@@ -236,22 +308,22 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     // Ir para a retirada é concluir o reparo, com o serviço e o valor digitados.
     if (novoStatus == StatusOrdem.aguardandoRetirada) return _finalizarServico();
     await _gravar(
-      () => _db.mudarStatus(_item!.ordem.id, novoStatus),
+      (os) => _loja.mudarStatus(os, novoStatus),
       'Status alterado para $novoStatus',
     );
   }
 
   Future<void> _registrarPagamento(int valorCentavos, FormaPagamento forma) => _gravar(
-        () => _db.registrarPagamento(_item!.ordem.id, valorCentavos: valorCentavos, forma: forma),
+        (os) => _loja.registrarPagamento(os, valorCentavos: valorCentavos, forma: forma),
         'Pagamento de ${formatarReais(valorCentavos)} registrado!',
       );
 
   Future<void> _excluirPagamento(Pagamento pagamento) =>
-      _gravar(() => _db.excluirPagamento(pagamento), 'Pagamento excluído.');
+      _gravar((os) => _loja.excluirPagamento(os, pagamento), 'Pagamento excluído.');
 
   // Confirma entrega física do aparelho e conclui a OS
   Future<void> _confirmarEntrega() => _gravar(
-        () => _db.entregarAparelho(_item!.ordem.id),
+        (os) => _loja.entregarAparelho(os),
         'Aparelho entregue! Serviço concluído.',
       );
 
@@ -277,9 +349,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       ),
     );
 
-    if (confirmar == true) {
+    final travada = _travada;
+    if (confirmar == true && travada != null) {
       try {
-        await _db.excluirOrdem(_item!.ordem.id);
+        await _loja.excluirOrdem(travada);
         if (!mounted) return;
         _mostrarSnackBar('Ordem de serviço excluída com sucesso!');
         Navigator.pop(context, true); // Retorna sinalizando que foi excluído
@@ -424,8 +497,9 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         backgroundColor: const Color(0xFF1565C0),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_forever, color: Colors.white),
-            onPressed: _confirmarExclusao,
+            icon: const Icon(Icons.delete_forever),
+            color: Colors.white,
+            onPressed: _podeMexer ? _confirmarExclusao : null,
             tooltip: 'Excluir serviço',
           )
         ],
@@ -437,6 +511,11 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_travada == null) ...[
+                    _buildAvisoDeTrava(),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Stepper Visual de Status
                   _buildStepperVisual(),
                   const SizedBox(height: 18),
@@ -456,27 +535,76 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                   ],
 
                   // Gestão de Status (Ações do Técnico)
-                  if (_item!.ordem.status != 'Concluído') _buildStatusActionsCard(statusColor),
+                  if (_item!.ordem.status != 'Concluído') _soComTrava(_buildStatusActionsCard(statusColor)),
                   const SizedBox(height: 16),
 
                   // Pagamentos: a partir da aprovação, se houver o que pagar
                   if (_mostrarPagamentos) ...[
-                    PagamentosCard(
+                    _soComTrava(PagamentosCard(
                       status: _item!.ordem.status,
                       saldo: _saldo,
                       pagamentos: _pagamentos,
                       aoRegistrar: _registrarPagamento,
                       aoExcluir: _excluirPagamento,
-                    ),
+                    )),
                     const SizedBox(height: 16),
                   ],
 
                   // Área de Finalização (Reparo e Valor)
-                  _buildFinalizationCard(),
+                  _soComTrava(_buildFinalizationCard()),
+                  const SizedBox(height: 16),
+
+                  // Quem fez cada coisa nesta OS
+                  RegistrosCard(titulo: 'Quem Fez', registros: _registros),
                   const SizedBox(height: 30),
                 ],
               ),
             ),
+    );
+  }
+
+  bool get _podeMexer => _travada != null && !_gravando;
+
+  // Sem a trava, os botões e campos aparecem apagados e não respondem
+  Widget _soComTrava(Widget cartao) => ExcludeFocus(
+        excluding: !_podeMexer,
+        child: IgnorePointer(
+          ignoring: !_podeMexer,
+          child: Opacity(opacity: _travada != null ? 1 : 0.5, child: cartao),
+        ),
+      );
+
+  Widget _buildAvisoDeTrava() {
+    final outro = _ocupadaPor;
+    return Card(
+      color: const Color(0xFFFFF3E0),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              outro == null
+                  ? 'Sem conexão com o servidor. Você pode ver, mas não mudar.'
+                  : '$outro está com esta OS aberta. Você pode ver, mas não mudar.',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF5D4037)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton(onPressed: _abrir, child: const Text('Tentar de Novo')),
+                if (outro != null && (_loja.perfil?.dono ?? false))
+                  OutlinedButton(
+                    onPressed: () => _abrir(tomar: true),
+                    child: const Text('Liberar para Mim'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -657,12 +785,18 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             ],
             _buildDetailRow('CPF do Cliente:', _item!.cliente.cpfFormatado),
             const SizedBox(height: 8),
-            _buildDetailRow(
-              'Senha de Desbloqueio:', 
-              _item!.ordem.senhaDesbloqueio.isNotEmpty ? _item!.ordem.senhaDesbloqueio : 'Não informada',
-              isPass: true,
+            Row(
+              children: [
+                Expanded(
+                  child: _buildDetailRow('Senha de Desbloqueio:', _senha ?? '••••••', isPass: true),
+                ),
+                TextButton(
+                  onPressed: _senha == null ? _verSenha : () => setState(() => _senha = null),
+                  child: Text(_senha == null ? 'Ver Senha' : 'Esconder'),
+                ),
+              ],
             ),
-            if (_isPatternPassword(_item!.ordem.senhaDesbloqueio)) ...[
+            if (_isPatternPassword(_senha ?? '')) ...[
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,7 +813,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: PatternPreviewWidget(
-                        patternString: _item!.ordem.senhaDesbloqueio,
+                        patternString: _senha!,
                         size: 110,
                       ),
                     ),
@@ -796,8 +930,11 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
+        // A outra tela pode voltar a esta OS, então a trava não fica com as duas
+        await _soltar();
+        if (!mounted) return;
         await Navigator.pushNamed(context, '/detalhes-os', arguments: outro);
-        await _recarregarDados();
+        if (mounted) await _abrir();
       },
     );
   }

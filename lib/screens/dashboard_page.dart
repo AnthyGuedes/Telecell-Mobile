@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../dados/loja.dart';
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
+import 'atualiza_sozinha.dart';
+import 'senha_dialog.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -10,8 +14,8 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
-  final AppDatabase _db = AppDatabase();
+class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
+  final Loja _loja = Loja();
   final TextEditingController _searchController = TextEditingController();
   
   List<OrdemComCliente> _todasAsOrdens = [];
@@ -36,7 +40,7 @@ class _DashboardPageState extends State<DashboardPage> {
       _carregando = true;
     });
     try {
-      final ordens = await _db.listarOrdensComCliente();
+      final ordens = await _loja.listarOrdensComCliente();
       if (!mounted) return;
       setState(() {
         _todasAsOrdens = ordens;
@@ -52,6 +56,44 @@ class _DashboardPageState extends State<DashboardPage> {
         SnackBar(content: Text('Erro ao carregar dados: $e')),
       );
     }
+  }
+
+  @override
+  Future<void> atualizarEmSilencio() async {
+    try {
+      final ordens = await _loja.listarOrdensComCliente();
+      if (!mounted) return;
+      _todasAsOrdens = ordens;
+      _filtrarOrdens(_searchQuery);
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
+    }
+  }
+
+  void _avisar(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  Future<void> _sair() async {
+    try {
+      await _loja.sair();
+    } on RegraException catch (e) {
+      _avisar(e.motivo);
+    }
+  }
+
+  Future<void> _trocarSenha() async {
+    final trocou = await showDialog<bool>(
+      context: context,
+      builder: (_) => SenhaDialog(
+        titulo: 'Trocar Minha Senha',
+        botao: 'Trocar',
+        pedirAtual: true,
+        aoSalvar: ({required nome, required atual, required nova}) => _loja.trocarSenha(atual, nova),
+      ),
+    );
+    if (trocou == true) _avisar('Senha trocada!');
   }
 
   void _filtrarOrdens(String query) {
@@ -102,6 +144,22 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         elevation: 0,
         backgroundColor: const Color(0xFF1565C0),
+        actions: [
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Meu perfil',
+            icon: const Icon(Icons.account_circle, color: Colors.white),
+            onSelected: (acao) => acao(),
+            itemBuilder: (_) => [
+              if (_loja.perfil?.dono ?? false)
+                PopupMenuItem(
+                  value: () => Navigator.pushNamed(context, '/perfis'),
+                  child: const Text('Perfis da equipe'),
+                ),
+              PopupMenuItem(value: _trocarSenha, child: const Text('Trocar minha senha')),
+              PopupMenuItem(value: _sair, child: const Text('Sair deste aparelho')),
+            ],
+          ),
+        ],
       ),
       body: _carregando 
           ? const Center(child: CircularProgressIndicator())
@@ -180,9 +238,9 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Olá, Técnico!',
-            style: TextStyle(
+          Text(
+            'Olá, ${_loja.perfil?.nome ?? ''}!',
+            style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -437,15 +495,6 @@ class _DashboardPageState extends State<DashboardPage> {
           () async {
             await Navigator.pushNamed(context, '/inteligencia-estoque');
             _carregarDados();
-          },
-        ),
-        _buildActionButton(
-          'Analista de Dados',
-          'IA Offline',
-          Icons.insights_rounded,
-          const Color(0xFF6A1B9A),
-          () async {
-            await Navigator.pushNamed(context, '/analista-ia');
           },
         ),
       ],

@@ -177,7 +177,8 @@ class AppDatabase extends _$AppDatabase {
   /// Flutter, para o servidor usar as mesmas tabelas e regras.
   AppDatabase.comConexao(super.conexao);
 
-  /// O banco que `AppDatabase()` devolve.
+  /// O banco que `AppDatabase()` devolve. Só o Analista de IA, parado até a
+  /// etapa 6, usa isto: as telas falam com o servidor pela `Loja`.
   static set atual(AppDatabase banco) => _instance = banco;
 
   @override

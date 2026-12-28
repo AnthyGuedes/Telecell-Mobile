@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:drift/drift.dart' as drift;
+import '../dados/loja.dart';
 import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
+import 'atualiza_sozinha.dart';
 import 'cadastro_os_page.dart';
 
 class ListaOrdensPage extends StatefulWidget {
@@ -13,8 +14,8 @@ class ListaOrdensPage extends StatefulWidget {
   State<ListaOrdensPage> createState() => _ListaOrdensPageState();
 }
 
-class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProviderStateMixin {
-  final AppDatabase _db = AppDatabase();
+class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProviderStateMixin, AtualizaSozinha {
+  final Loja _loja = Loja();
   late TabController _tabController;
   
   // Dados de Ordens
@@ -74,13 +75,15 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
       _carregandoOrdens = true;
     });
     try {
-      final ordens = await _db.listarOrdensComCliente();
+      final ordens = await _loja.listarOrdensComCliente();
+      if (!mounted) return;
       setState(() {
         _todasAsOrdens = ordens;
         _aplicarFiltrosOrdens();
         _carregandoOrdens = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoOrdens = false;
       });
@@ -93,17 +96,34 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
       _carregandoClientes = true;
     });
     try {
-      final clientes = await _db.listarClientes();
+      final clientes = await _loja.listarClientes();
+      if (!mounted) return;
       setState(() {
         _todosOsClientes = clientes;
         _filtrarClientes(_buscaClienteQuery);
         _carregandoClientes = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
       });
       _mostrarMensagem('Erro ao carregar clientes: $e');
+    }
+  }
+
+  @override
+  Future<void> atualizarEmSilencio() async {
+    try {
+      final ordens = await _loja.listarOrdensComCliente();
+      final clientes = await _loja.listarClientes();
+      if (!mounted) return;
+      _todasAsOrdens = ordens;
+      _todosOsClientes = clientes;
+      _aplicarFiltrosOrdens();
+      _filtrarClientes(_buscaClienteQuery);
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
     }
   }
 
@@ -234,13 +254,8 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
             ElevatedButton(
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
-                  final novoCliente = ClientesCompanion(
-                    nome: drift.Value(nomeController.text.trim()),
-                    telefone: drift.Value(telefoneController.text.trim()),
-                    cpf: drift.Value(cpfController.text.trim()),
-                  );
                   try {
-                    final existente = await _db.buscarClientePorCpf(cpfController.text);
+                    final existente = await _loja.buscarClientePorCpf(cpfController.text);
                     if (!context.mounted) return;
                     if (existente != null) {
                       if (!await usarCadastroExistente(context, existente) || !context.mounted) return;
@@ -248,11 +263,18 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       _mostrarHistoricoCliente(existente);
                       return;
                     }
-                    await _db.inserirCliente(novoCliente);
+                    await _loja.inserirCliente(
+                      nome: nomeController.text,
+                      telefone: telefoneController.text,
+                      cpf: cpfController.text,
+                    );
                     if (!context.mounted) return;
                     Navigator.pop(context);
                     _mostrarMensagem('Cliente cadastrado com sucesso!');
                     _carregarClientes();
+                  } on RegraException catch (e) {
+                    if (!context.mounted) return;
+                    _avisarImpedimento(e.motivo);
                   } catch (e) {
                     if (!context.mounted) return;
                     _mostrarMensagem('Erro ao cadastrar: $e');
@@ -278,6 +300,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     final cpfController = TextEditingController(text: cliente.cpfFormatado);
     final telefoneController = TextEditingController(text: cliente.telefone);
     final formKey = GlobalKey<FormState>();
+    var antes = cliente;
 
     showDialog(
       context: context,
@@ -335,13 +358,15 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                     cpf: cpfController.text.trim(),
                   );
                   try {
-                    await _db.atualizarCliente(clienteAtualizado);
+                    await _loja.atualizarCliente(clienteAtualizado, antes: antes);
                     if (!context.mounted) return;
                     Navigator.pop(context);
                     _mostrarMensagem('Cliente atualizado!');
                     _carregarClientes();
                     _carregarOrdens(); // Atualiza também ordens, pois o nome do cliente pode ter mudado
                   } on RegraException catch (e) {
+                    // Depois do aviso, salvar de novo é escolha da pessoa.
+                    if (e is CadastroMudou) antes = e.atual;
                     if (!context.mounted) return;
                     _avisarImpedimento(e.motivo);
                   } catch (e) {
@@ -382,7 +407,13 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
 
   // Deleta o cliente (se não houver ordens vinculadas, ou confirma)
   void _excluirCliente(Cliente cliente) async {
-    final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
+    final List<OrdemComCliente> ordens;
+    try {
+      ordens = await _loja.listarOrdensComCliente(clienteId: cliente.id);
+    } on RegraException catch (e) {
+      if (mounted) _mostrarMensagem(e.motivo);
+      return;
+    }
     if (!mounted) return;
     if (ordens.isNotEmpty) {
       _avisarImpedimento(
@@ -406,7 +437,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     if (!mounted) return;
     if (confirmar == true) {
       try {
-        await _db.excluirCliente(cliente.id);
+        await _loja.excluirCliente(cliente.id);
         if (!mounted) return;
         _mostrarMensagem('Cliente excluído!');
         _carregarClientes();
@@ -424,7 +455,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     });
     
     try {
-      final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
+      final ordens = await _loja.listarOrdensComCliente(clienteId: cliente.id);
       if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
@@ -613,6 +644,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         },
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
       });
@@ -633,7 +665,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.blue[100],
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          labelStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.bold, fontSize: 15),
           tabs: const [
             Tab(icon: Icon(Icons.assignment), text: 'Serviços & Orçamentos'),
             Tab(icon: Icon(Icons.people), text: 'Nossos Clientes'),

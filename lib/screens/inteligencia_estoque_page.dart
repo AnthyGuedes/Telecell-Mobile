@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../database/app_database.dart';
+import '../dados/loja.dart';
 
 class InteligenciaEstoquePage extends StatefulWidget {
   const InteligenciaEstoquePage({super.key});
@@ -10,7 +10,7 @@ class InteligenciaEstoquePage extends StatefulWidget {
 }
 
 class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
-  final AppDatabase _db = AppDatabase();
+  final Loja _loja = Loja();
   bool _carregando = true;
   List<ModeloClassificado> _modelosClassificados = [];
   int _volumeTotal = 0;
@@ -27,7 +27,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
     });
 
     try {
-      final volumes = await _db.obterVolumePorModelo();
+      final volumes = await _loja.obterVolumePorModelo();
       final n = volumes.length;
       int totalVol = 0;
       for (var v in volumes) {

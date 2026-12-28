@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:drift/drift.dart' as drift;
+import '../dados/loja.dart';
 import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
@@ -13,7 +13,7 @@ class CadastroOsPage extends StatefulWidget {
 }
 
 class _CadastroOsPageState extends State<CadastroOsPage> {
-  final AppDatabase _db = AppDatabase();
+  final Loja _loja = Loja();
   final _formKey = GlobalKey<FormState>();
 
   // Controladores do Formulário
@@ -51,6 +51,9 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   bool _argumentoLido = false;
 
+  // Entre o toque e a resposta do servidor, outro toque criaria outra OS
+  bool _salvando = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -81,7 +84,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   Future<void> _carregarAparelhos(Cliente cliente) async {
     try {
-      final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
+      final ordens = await _loja.listarOrdensComCliente(clienteId: cliente.id);
       if (!mounted || _clienteSelecionado != cliente) return;
       final vistos = <int>{};
       setState(() {
@@ -95,14 +98,15 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
     }
   }
 
-  // Um aparelho que já veio traz a senha e os acessórios da última OS dele
+  // Um aparelho que já veio traz os acessórios da última OS dele. A senha de
+  // então fica no servidor, que a repete se o campo continuar vazio
   void _escolherAparelho(OrdemComCliente ultima) {
     final ordem = ultima.ordem;
     setState(() {
       _aparelhoEscolhido = ultima;
       _outroAparelho = false;
       _imeiController.clear();
-      _senhaController.text = ordem.senhaDesbloqueio;
+      _senhaController.clear();
       _displayOk = ordem.checkDisplay;
       _touchOk = ordem.checkTouch;
       _chipOk = ordem.deixouChip;
@@ -125,8 +129,12 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   Future<Iterable<String>> _sugerirModelos(TextEditingValue digitado) async {
     final chave = chaveModelo(digitado.text);
     if (chave.isEmpty) return const [];
-    return (await _db.listarModelos())
-        .where((modelo) => modelo != digitado.text && chaveModelo(modelo).contains(chave));
+    try {
+      return (await _loja.listarModelos())
+          .where((modelo) => modelo != digitado.text && chaveModelo(modelo).contains(chave));
+    } on RegraException {
+      return const []; // Sem sugestão, dá para digitar o modelo inteiro
+    }
   }
 
   // Abre o bottom sheet para selecionar ou cadastrar cliente
@@ -137,7 +145,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
       backgroundColor: Colors.transparent,
       builder: (context) {
         return _SelectorClienteSheet(
-          db: _db,
+          loja: _loja,
           onClienteSelecionado: (cliente) {
             setState(() {
               _clienteSelecionado = cliente;
@@ -154,6 +162,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   }
 
   void _salvarOS() async {
+    if (_salvando) return;
     if (_clienteSelecionado == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -176,34 +185,29 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
     if (_formKey.currentState!.validate()) {
       final ficha = _aparelhoEscolhido?.aparelho;
-      final imei = drift.Value(lerImei(_imeiController.text));
-      final aparelho = ficha != null
-          ? AparelhosCompanion(id: drift.Value(ficha.id), imei: imei)
-          : AparelhosCompanion.insert(
-              clienteId: _clienteSelecionado!.id,
-              modelo: _modelo,
-              cor: arrumarTexto(_corController.text),
-              armazenamento: _armazenamento,
-              imei: imei,
-            );
+      final direta = _tipoRegistro == 'OS';
+      final senha = _senhaController.text.trim();
 
-      final novaOrdem = OrdensServicoCompanion(
-        tipoRegistro: drift.Value(_tipoRegistro),
-        dataEntrada: drift.Value(DateTime.now()),
-        senhaDesbloqueio: drift.Value(_senhaController.text.trim()),
-        checkDisplay: drift.Value(_displayOk),
-        checkTouch: drift.Value(_touchOk),
-        deixouChip: drift.Value(_chipOk),
-        deixouPelicula: drift.Value(_peliculaOk),
-        deixouCapinha: drift.Value(_capinhaOk),
-        problemaRelatado: drift.Value(_problemaController.text.trim()),
-        status: drift.Value(_tipoRegistro == 'OS' ? 'Em Manutenção' : 'Pendente'),
-        servicoExecutado: _tipoRegistro == 'OS' ? drift.Value(_servicoPrevistoController.text.trim()) : const drift.Value.absent(),
-        valorCentavos: _tipoRegistro == 'OS' ? drift.Value(lerCentavos(_valorPrevistoController.text)!) : const drift.Value.absent(),
-      );
-
+      setState(() => _salvando = true);
       try {
-        await _db.inserirOrdem(novaOrdem, aparelho: aparelho);
+        await _loja.inserirOrdem(
+          tipo: _tipoRegistro,
+          clienteId: _clienteSelecionado!.id,
+          aparelhoId: ficha?.id,
+          modelo: _modelo,
+          cor: _corController.text,
+          armazenamento: _armazenamento,
+          imei: lerImei(_imeiController.text),
+          senha: senha.isEmpty ? null : senha,
+          checkDisplay: _displayOk,
+          checkTouch: _touchOk,
+          deixouChip: _chipOk,
+          deixouPelicula: _peliculaOk,
+          deixouCapinha: _capinhaOk,
+          problema: _problemaController.text,
+          servico: direta ? _servicoPrevistoController.text : null,
+          valorCentavos: direta ? lerCentavos(_valorPrevistoController.text)! : null,
+        );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -220,6 +224,8 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erro ao salvar no banco de dados: $e')),
         );
+      } finally {
+        if (mounted) setState(() => _salvando = false);
       }
     }
   }
@@ -283,7 +289,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _salvarOS,
+                    onPressed: _salvando ? null : _salvarOS,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1565C0),
                       foregroundColor: Colors.white,
@@ -664,6 +670,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                       labelText: 'Senha Desbloqueio',
                       prefixIcon: const Icon(Icons.password),
                       hintText: 'Senha ou padrão',
+                      helperText: ficha == null ? null : 'Vazio: usa a senha da última vez',
                       suffixIcon: IconButton(
                         icon: const Icon(Icons.gesture, color: Color(0xFF1565C0)),
                         onPressed: () async {
@@ -680,7 +687,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                         tooltip: 'Desenhar padrão',
                       ),
                     ),
-                    validator: (v) => v == null || v.isEmpty ? 'Recomendável registrar a senha' : null,
+                    validator: (v) => ficha == null && (v == null || v.trim().isEmpty) ? 'Informe a senha' : null,
                   ),
                 ),
               ],
@@ -945,10 +952,10 @@ Future<bool> usarCadastroExistente(BuildContext context, Cliente cliente) async 
 
 // Bottom Sheet customizada para busca e cadastro rápido de clientes
 class _SelectorClienteSheet extends StatefulWidget {
-  final AppDatabase db;
+  final Loja loja;
   final ValueChanged<Cliente> onClienteSelecionado;
 
-  const _SelectorClienteSheet({required this.db, required this.onClienteSelecionado});
+  const _SelectorClienteSheet({required this.loja, required this.onClienteSelecionado});
 
   @override
   State<_SelectorClienteSheet> createState() => _SelectorClienteSheetState();
@@ -975,14 +982,15 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
   void _buscarClientes() async {
     setState(() => _carregando = true);
     try {
-      final list = await widget.db.listarClientes();
+      final list = await widget.loja.listarClientes();
+      if (!mounted) return;
       setState(() {
         _clientes = list;
         _filtrar( _searchController.text );
         _carregando = false;
       });
     } catch (e) {
-      setState(() => _carregando = false);
+      if (mounted) setState(() => _carregando = false);
     }
   }
 
@@ -1053,19 +1061,18 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
             ElevatedButton(
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
-                  final novo = ClientesCompanion(
-                    nome: drift.Value(nomeController.text.trim()),
-                    telefone: drift.Value(telefoneController.text.trim()),
-                    cpf: drift.Value(cpfController.text.trim()),
-                  );
                   try {
-                    var cliente = await widget.db.buscarClientePorCpf(cpfController.text);
+                    var cliente = await widget.loja.buscarClientePorCpf(cpfController.text);
                     if (!context.mounted) return;
                     if (cliente != null) {
                       if (!await usarCadastroExistente(context, cliente)) return;
                     } else {
-                      await widget.db.inserirCliente(novo);
-                      cliente = await widget.db.buscarClientePorCpf(cpfController.text);
+                      await widget.loja.inserirCliente(
+                        nome: nomeController.text,
+                        telefone: telefoneController.text,
+                        cpf: cpfController.text,
+                      );
+                      cliente = await widget.loja.buscarClientePorCpf(cpfController.text);
                     }
                     if (!context.mounted) return;
                     Navigator.pop(context); // fecha dialog
@@ -1292,7 +1299,7 @@ class _PatternLockDialogState extends State<PatternLockDialog> {
                 child: const Text('Limpar', style: TextStyle(color: Colors.redAccent)),
               ),
               Text(
-                'Seq: ${_selectedPoints.join(' → ')}',
+                'Seq: ${_selectedPoints.join(' - ')}',
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
               ),
             ],

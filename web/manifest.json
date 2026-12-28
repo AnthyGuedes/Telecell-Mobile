@@ -1,11 +1,11 @@
 {
-    "name": "aoo_clientes",
-    "short_name": "aoo_clientes",
+    "name": "Telecell",
+    "short_name": "Telecell",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Ordens de serviço da loja",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
