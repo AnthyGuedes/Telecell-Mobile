@@ -9,8 +9,8 @@ void main() {
 
   group('CPF', () {
     test('com ou sem pontuação é o mesmo', () {
-      for (final texto in ['000.000.001-91', '00000000191', ' 000 000 001 91 ']) {
-        expect(normalizarCpf(texto), '00000000191');
+      for (final texto in ['000.000.001-00', '00000000100', ' 000 000 001 00 ']) {
+        expect(normalizarCpf(texto), '00000000100');
       }
     });
 
@@ -20,12 +20,12 @@ void main() {
 
     test('o que não é número volta como foi digitado', () {
       expect(normalizarCpf(' Não  tem '), 'Não tem');
-      expect(normalizarCpf('000.000.001-91 (mãe)'), '000.000.001-91 (mãe)');
+      expect(normalizarCpf('000.000.001-00 (mãe)'), '000.000.001-00 (mãe)');
       expect(normalizarCpf('-'), '-');
     });
 
     test('aparece com pontuação só quando tem 11 números', () {
-      expect(formatarCpf('00000000191'), '000.000.001-91');
+      expect(formatarCpf('00000000100'), '000.000.001-00');
       expect(formatarCpf('123'), '123');
       expect(formatarCpf('123456789012'), '123456789012');
       expect(formatarCpf('Não tem'), 'Não tem');

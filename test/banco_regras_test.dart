@@ -86,7 +86,10 @@ void main() {
       );
       expect((await db.buscarClientePorCpf('000.000.000-00'))!.id, cliente);
       expect(await db.buscarClientePorCpf('11111111111'), isNull);
-      expect(await db.listarClientes(), hasLength(1));
+
+      // Digitado com pontos, é gravado só com os números.
+      await db.inserirCliente(outro('111.111.111-11'));
+      expect((await db.listarClientes()).map((c) => c.cpf), ['00000000000', '11111111111']);
     });
 
     test('o próprio banco recusa o CPF repetido', () async {

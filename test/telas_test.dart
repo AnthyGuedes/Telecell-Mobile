@@ -268,6 +268,30 @@ void main() {
       expect(find.text('Ficha Técnica do Celular'), findsOneWidget);
     });
 
+    testWidgets('toda busca acha o CPF com ou sem pontuação', (tester) async {
+      await gravar('OS');
+      final navegador = await abrirApp(tester);
+      Future<void> procurar() async {
+        for (final (busca, achado) in [('000.000', 1), ('000000', 1), ('777', 0)]) {
+          await tester.enterText(find.byType(TextField).last, busca);
+          await tester.pumpAndSettle();
+          expect(find.text('Cliente Teste'), findsNWidgets(achado), reason: busca);
+        }
+      }
+
+      await procurar(); // painel
+      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 0});
+      await tester.pumpAndSettle();
+      await procurar();
+      tester.widget<TabBar>(find.byType(TabBar)).controller!.index = 1;
+      await tester.pumpAndSettle();
+      await procurar();
+      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Selecionar Cliente...'));
+      await procurar();
+    });
+
     testWidgets('CPF repetido abre o histórico, e a edição não aceita o de outro', (tester) async {
       await db.inserirCliente(ClientesCompanion.insert(
           nome: 'Outra Pessoa', telefone: '55999990001', cpf: '11111111111'));
