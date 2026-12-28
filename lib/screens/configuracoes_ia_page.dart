@@ -142,9 +142,9 @@ class _ConfiguracoesIaPageState extends State<ConfiguracoesIaPage> {
                   icone: Icons.phonelink_lock_rounded,
                   titulo: 'No aparelho',
                   descricao:
-                      'Funciona sem internet. Nenhum dado de cliente sai do '
-                      'celular. Respostas levam alguns segundos a mais.',
-                  destaque: 'Recomendado',
+                      'Desligada nesta versão. Quando voltar, funciona sem '
+                      'internet e nenhum dado de cliente sai do celular.',
+                  destaque: 'Em pausa',
                   onTap: () => _persistir(_settings.copyWith(motor: TipoMotor.local)),
                 ),
                 const SizedBox(height: 10),
@@ -160,7 +160,8 @@ class _ConfiguracoesIaPageState extends State<ConfiguracoesIaPage> {
                 ),
                 const SizedBox(height: 24),
 
-                if (_settings.motor == TipoMotor.local) ..._blocoModeloLocal(),
+                if (_settings.motor == TipoMotor.local && !LocalLlmEngine.emPausa)
+                  ..._blocoModeloLocal(),
                 if (_settings.motor == TipoMotor.nuvem) ..._blocoChaveApi(cores),
 
                 const SizedBox(height: 24),

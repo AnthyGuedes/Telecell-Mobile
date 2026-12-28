@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
+import '../dados/loja.dart';
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
+import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
+import 'atualiza_sozinha.dart';
+import 'enderecos.dart';
+import 'linha_da_ordem.dart';
+import 'moldura.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -8,8 +16,8 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
-  final AppDatabase _db = AppDatabase();
+class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
+  final Loja _loja = Loja();
   final TextEditingController _searchController = TextEditingController();
   
   List<OrdemComCliente> _todasAsOrdens = [];
@@ -21,6 +29,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _carregarDados();
+    _verCopias();
   }
 
   @override
@@ -29,12 +38,31 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
+  List<String> _avisosDaCopia = [];
+
+  // Cópia parada só aparece se alguém olhar, então o dono vê logo na entrada
+  Future<void> _verCopias() async {
+    if (!(_loja.perfil?.dono ?? false)) return;
+    try {
+      final situacao = await _loja.situacaoDasCopias();
+      if (mounted) setState(() => _avisosDaCopia = situacao.avisos);
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
+    }
+  }
+
+  Future<void> _abrirEquipe() async {
+    await Navigator.pushNamed(context, Enderecos.equipe);
+    await _verCopias();
+  }
+
   Future<void> _carregarDados() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregando = true;
     });
     try {
-      final ordens = await _db.listarOrdensComCliente();
+      final ordens = await _loja.listarOrdensComCliente();
       if (!mounted) return;
       setState(() {
         _todasAsOrdens = ordens;
@@ -52,6 +80,19 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  @override
+  Future<void> atualizarEmSilencio() async {
+    try {
+      final ordens = await _loja.listarOrdensComCliente();
+      if (!mounted) return;
+      _todasAsOrdens = ordens;
+      _filtrarOrdens(_searchQuery);
+      await _verCopias();
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
+    }
+  }
+
   void _filtrarOrdens(String query) {
     if (query.isEmpty) {
       setState(() {
@@ -64,13 +105,11 @@ class _DashboardPageState extends State<DashboardPage> {
     setState(() {
       _ordensFiltradas = _todasAsOrdens.where((item) {
         final nomeMatch = item.cliente.nome.toLowerCase().contains(lowerQuery);
-        final cpfMatch = item.cliente.cpf.replaceAll(RegExp(r'\D'), '').contains(lowerQuery) || 
-                         item.cliente.cpf.toLowerCase().contains(lowerQuery);
-        final cpfOsMatch = item.ordem.imei.toLowerCase().contains(lowerQuery);
-        final modeloMatch = item.ordem.marcaModelo.toLowerCase().contains(lowerQuery);
+        final cpfMatch = item.cliente.cpf.toLowerCase().contains(normalizarCpf(lowerQuery));
+        final modeloMatch = item.nomeAparelho.toLowerCase().contains(lowerQuery);
         final idMatch = item.ordem.id.toString() == lowerQuery || '#${item.ordem.id}' == lowerQuery;
         
-        return nomeMatch || cpfMatch || cpfOsMatch || modeloMatch || idMatch;
+        return nomeMatch || cpfMatch || modeloMatch || idMatch;
       }).toList();
 
       // Ordenação alfabética pelo nome do cliente (A-Z)
@@ -82,14 +121,17 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     // Contagem de status baseada nos dados atuais
     int total = _todasAsOrdens.length;
-    int pendente = _todasAsOrdens.where((o) => o.ordem.status == 'Pendente' || o.ordem.status == 'Aberta').length;
+    int pendente = _todasAsOrdens.where((o) => o.ordem.status == 'Pendente').length;
     int emManutencao = _todasAsOrdens.where((o) => o.ordem.status == 'Em Manutenção').length;
     int aguardandoRetirada = _todasAsOrdens.where((o) => o.ordem.status == 'Aguardando Retirada').length;
-    int concluido = _todasAsOrdens.where((o) => o.ordem.status == 'Concluído' || o.ordem.status == 'Concluída').length;
+    int concluido = _todasAsOrdens.where((o) => o.ordem.status == 'Concluído').length;
+
+    final computador = ehComputador(context);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
+      // No computador, o menu ao lado já traz o nome e o perfil
+      appBar: computador ? null : AppBar(
         title: const Row(
           children: [
             Icon(Icons.phonelink_setup, size: 28),
@@ -102,6 +144,9 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         elevation: 0,
         backgroundColor: const Color(0xFF1565C0),
+        actions: [
+          MenuDoPerfil(abrirEquipe: (_loja.perfil?.dono ?? false) ? _abrirEquipe : null),
+        ],
       ),
       body: _carregando 
           ? const Center(child: CircularProgressIndicator())
@@ -114,6 +159,18 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     // Cabeçalho azul com gradiente e barra de pesquisa
                     _buildHeader(),
+
+                    if (_avisosDaCopia.isNotEmpty)
+                      Card(
+                        color: const Color(0xFFFFF3E0),
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: ListTile(
+                          leading: const Icon(Icons.warning_amber, color: Color(0xFFD35400)),
+                          title: Text(_avisosDaCopia.join('\n'), style: const TextStyle(fontSize: 13)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _abrirEquipe,
+                        ),
+                      ),
 
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -134,21 +191,22 @@ class _DashboardPageState extends State<DashboardPage> {
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  _buildMetricsGrid(total, pendente, emManutencao, aguardandoRetirada, concluido),
+                                  _buildMetricsGrid(computador, total, pendente, emManutencao, aguardandoRetirada, concluido),
                                   
                                   const SizedBox(height: 24),
                                   
                                   // Seção de Atalhos / Quick Actions
-                                  const Text(
-                                    'Ações Rápidas',
-                                    style: TextStyle(
+                                  // No computador os atalhos ficam no menu, e aqui as últimas OS
+                                  Text(
+                                    computador ? 'Últimas Ordens' : 'Ações Rápidas',
+                                    style: const TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF2C3E50),
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  _buildQuickActionsGrid(),
+                                  computador ? _buildUltimasOrdens() : _buildQuickActionsGrid(),
                                   
                                 ],
                               ),
@@ -180,9 +238,9 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Olá, Técnico!',
-            style: TextStyle(
+          Text(
+            'Olá, ${_loja.perfil?.nome ?? ''}!',
+            style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -236,14 +294,35 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildMetricsGrid(int total, int pendente, int emManutencao, int aguardandoRetirada, int concluido) {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
+  // As mais novas primeiro
+  Widget _buildUltimasOrdens() {
+    if (_todasAsOrdens.isEmpty) {
+      return const Text('Nenhuma ordem ainda. Comece por "Nova OS", no menu ao lado.');
+    }
+    final ultimas = [..._todasAsOrdens]..sort((a, b) => b.ordem.id.compareTo(a.ordem.id));
+    return Column(
+      children: [
+        for (final item in ultimas.take(10)) LinhaDaOrdem(item: item, aoTocar: () => _abrirOrdem(item)),
+      ],
+    );
+  }
+
+  Future<void> _abrirOrdem(OrdemComCliente item) async {
+    await Navigator.pushNamed(context, Enderecos.os(item.ordem.id));
+    _carregarDados();
+  }
+
+  Widget _buildMetricsGrid(bool computador, int total, int pendente, int emManutencao, int aguardandoRetirada, int concluido) {
+    return GridView(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: computador ? 5 : 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.5,
+        mainAxisExtent: computador ? 96 : null,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.5,
       children: [
         _buildMetricCard(
           'Total Geral',
@@ -251,10 +330,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.assessment,
           const [Color(0xFF2C3E50), Color(0xFF34495E)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Todos',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordens);
             _carregarDados();
           },
         ),
@@ -264,10 +340,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.pending_actions,
           const [Color(0xFFE67E22), Color(0xFFD35400)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Pendente',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Pendente'));
             _carregarDados();
           },
         ),
@@ -277,10 +350,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.build,
           const [Color(0xFF2980B9), Color(0xFF1F3A60)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Em Manutenção',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Em Manutenção'));
             _carregarDados();
           },
         ),
@@ -290,10 +360,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.hail,
           const [Color(0xFF8E44AD), Color(0xFF9B59B6)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Aguardando Retirada',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Aguardando Retirada'));
             _carregarDados();
           },
         ),
@@ -304,10 +371,7 @@ class _DashboardPageState extends State<DashboardPage> {
           const [Color(0xFF27AE60), Color(0xFF2ECC71)],
           isFullWidth: true,
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Concluído',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Concluído'));
             _carregarDados();
           },
         ),
@@ -395,7 +459,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.add_circle_outline,
           const Color(0xFF1565C0),
           () async {
-            await Navigator.pushNamed(context, '/cadastro-os', arguments: 'OS');
+            await Navigator.pushNamed(context, Enderecos.novaOs);
             _carregarDados();
           },
         ),
@@ -405,7 +469,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.assignment_outlined,
           const Color(0xFF00897B),
           () async {
-            await Navigator.pushNamed(context, '/cadastro-os', arguments: 'Orçamento');
+            await Navigator.pushNamed(context, Enderecos.novoOrcamento);
             _carregarDados();
           },
         ),
@@ -415,7 +479,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.format_list_bulleted,
           const Color(0xFF37474F),
           () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: 0);
+            await Navigator.pushNamed(context, Enderecos.ordens);
             _carregarDados();
           },
         ),
@@ -425,7 +489,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.people_outline,
           const Color(0xFF5D4037),
           () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: 1);
+            await Navigator.pushNamed(context, Enderecos.clientes);
             _carregarDados();
           },
         ),
@@ -435,17 +499,8 @@ class _DashboardPageState extends State<DashboardPage> {
           Icons.analytics_outlined,
           const Color(0xFFE67E22),
           () async {
-            await Navigator.pushNamed(context, '/inteligencia-estoque');
+            await Navigator.pushNamed(context, Enderecos.estoque);
             _carregarDados();
-          },
-        ),
-        _buildActionButton(
-          'Analista de Dados',
-          'IA Offline',
-          Icons.insights_rounded,
-          const Color(0xFF6A1B9A),
-          () async {
-            await Navigator.pushNamed(context, '/analista-ia');
           },
         ),
       ],
@@ -557,7 +612,9 @@ class _DashboardPageState extends State<DashboardPage> {
           itemCount: _ordensFiltradas.length,
           itemBuilder: (context, index) {
             final item = _ordensFiltradas[index];
-            return _buildResultCard(item);
+            return ehComputador(context)
+                ? LinhaDaOrdem(item: item, aoTocar: () => _abrirOrdem(item))
+                : _buildResultCard(item);
           },
         ),
       ],
@@ -568,7 +625,6 @@ class _DashboardPageState extends State<DashboardPage> {
     Color statusColor;
     switch (item.ordem.status.toLowerCase()) {
       case 'pendente':
-      case 'aberta':
         statusColor = const Color(0xFFE67E22);
         break;
       case 'em manutenção':
@@ -576,7 +632,6 @@ class _DashboardPageState extends State<DashboardPage> {
         statusColor = const Color(0xFF2980B9);
         break;
       case 'aguardando retirada':
-      case 'aguardo de retirada':
         statusColor = const Color(0xFF8E44AD);
         break;
       case 'concluído':
@@ -598,14 +653,7 @@ class _DashboardPageState extends State<DashboardPage> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () async {
-          await Navigator.pushNamed(
-            context, 
-            '/detalhes-os', 
-            arguments: item,
-          );
-          _carregarDados();
-        },
+        onTap: () => _abrirOrdem(item),
         child: Padding(
           padding: const EdgeInsets.all(14.0),
           child: Column(
@@ -661,7 +709,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                item.ordem.marcaModelo,
+                item.nomeAparelho,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -691,7 +739,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.ordem.imei}',
+                        'CPF: ${item.cliente.cpfFormatado}',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey[500],
@@ -699,9 +747,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                     ],
                   ),
-                  if (item.ordem.valor != null)
+                  if (item.ordem.valorCentavos != null)
                     Text(
-                      'R\$ ${item.ordem.valor!.toStringAsFixed(2)}',
+                      formatarReais(item.ordem.valorCentavos!),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

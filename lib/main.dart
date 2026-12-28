@@ -1,23 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
-import 'screens/dashboard_page.dart';
-import 'screens/lista_ordens_page.dart';
-import 'screens/cadastro_os_page.dart';
-import 'screens/detalhes_os_page.dart';
-import 'screens/inteligencia_estoque_page.dart';
-import 'screens/analista_ia_page.dart';
-import 'screens/configuracoes_ia_page.dart';
+import 'dados/loja.dart';
+import 'screens/enderecos.dart';
+import 'screens/entrar_page.dart';
 
 void main() {
-  runApp(const GestorOsApp());
+  // O Flutter esquece o endereço da página assim que a tela de entrada abre,
+  // então ele é guardado antes, para voltar ao mesmo lugar depois dela.
+  final endereco = WidgetsFlutterBinding.ensureInitialized().platformDispatcher.defaultRouteName;
+  Loja.atual = Loja.com(http.Client());
+  Loja().conhecer();
+  runApp(GestorOsApp(endereco: endereco));
 }
 
-class GestorOsApp extends StatelessWidget {
-  const GestorOsApp({super.key});
+class GestorOsApp extends StatefulWidget {
+  /// Onde a página estava quando foi aberta ou atualizada.
+  final String endereco;
+
+  const GestorOsApp({super.key, this.endereco = Enderecos.painel});
 
   @override
-  Widget build(BuildContext context) {
+  State<GestorOsApp> createState() => _GestorOsAppState();
+}
+
+class _GestorOsAppState extends State<GestorOsApp> {
+  late String _endereco = widget.endereco;
+  int? _perfilId;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Loja(),
+        builder: (context, _) {
+          final perfil = Loja().perfil;
+          // Depois que alguém sai, o próximo começa pelo painel
+          if (_perfilId != null && perfil?.id != _perfilId) _endereco = Enderecos.painel;
+          _perfilId = perfil?.id;
+          return _buildApp(perfil);
+        },
+      );
+
+  // A chave é o perfil: quando ele muda ou sai, as telas abertas se fecham.
+  Widget _buildApp(PerfilAtual? perfil) {
     return MaterialApp(
+      key: ValueKey(perfil?.id),
       title: 'Gestor OS - Telecell Mobile',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -27,6 +53,7 @@ class GestorOsApp extends StatelessWidget {
           secondary: const Color(0xFFE67E22),
         ),
         useMaterial3: true,
+        fontFamily: 'Roboto',
         scaffoldBackgroundColor: const Color.fromARGB(255, 214, 217, 221),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF1565C0),
@@ -34,6 +61,7 @@ class GestorOsApp extends StatelessWidget {
           elevation: 0,
           centerTitle: true,
           titleTextStyle: TextStyle(
+            fontFamily: 'Roboto',
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: Colors.white,
@@ -67,18 +95,13 @@ class GestorOsApp extends StatelessWidget {
           hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
         ),
       ),
-      // Rota inicial
-      initialRoute: '/',
-      // Rotas nomeadas
-      routes: {
-        '/': (context) => const DashboardPage(),
-        '/lista-ordens': (context) => const ListaOrdensPage(),
-        '/cadastro-os': (context) => const CadastroOsPage(),
-        '/detalhes-os': (context) => const DetalhesOsPage(),
-        '/inteligencia-estoque': (context) => const InteligenciaEstoquePage(),
-        '/analista-ia': (context) => const AnalistaIaPage(),
-        '/configuracoes-ia': (context) => const ConfiguracoesIaPage(),
-      },
+      // Sem perfil, qualquer endereço cai na tela de entrada
+      onGenerateInitialRoutes: perfil != null
+          ? null
+          : (_) => [MaterialPageRoute<void>(builder: (_) => const EntrarPage())],
+      initialRoute: _endereco,
+      onGenerateRoute: abrirEndereco,
+      onUnknownRoute: (_) => abrirEndereco(const RouteSettings(name: Enderecos.painel)),
     );
   }
 }

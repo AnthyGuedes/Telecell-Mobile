@@ -16,23 +16,55 @@ CREATE TABLE clientes (
   id       INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   nome     TEXT NOT NULL,
   telefone TEXT NOT NULL,
-  cpf      TEXT NOT NULL
+  cpf      TEXT NOT NULL UNIQUE -- só números
+);
+
+-- a ficha de cada aparelho de um cliente
+CREATE TABLE aparelhos (
+  id            INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  cliente_id    INTEGER NOT NULL REFERENCES clientes (id),
+  modelo        TEXT    NOT NULL, -- 'iPhone 13'
+  cor           TEXT    NOT NULL,
+  armazenamento TEXT    NOT NULL, -- '128GB'
+  imei          TEXT,
+  UNIQUE (cliente_id, imei)
 );
 
 CREATE TABLE ordens_servico (
   id                INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  cliente_id        INTEGER NOT NULL REFERENCES clientes (id),
+  aparelho_id       INTEGER NOT NULL REFERENCES aparelhos (id),
   tipo_registro     TEXT    NOT NULL,           -- 'OS' | 'Orçamento'
   data_entrada      INTEGER NOT NULL,           -- unix epoch em SEGUNDOS
-  marca_modelo      TEXT    NOT NULL,           -- 'iPhone 13 - Azul (128GB)'
-  imei              TEXT    NOT NULL,
   senha_desbloqueio TEXT    NOT NULL,
   check_display     INTEGER NOT NULL DEFAULT 0, -- 1 = ok, 0 = falha
   check_touch       INTEGER NOT NULL DEFAULT 0, -- 1 = ok, 0 = falha
+  deixou_chip       INTEGER NOT NULL DEFAULT 0, -- 1 = deixou na loja
+  deixou_pelicula   INTEGER NOT NULL DEFAULT 0,
+  deixou_capinha    INTEGER NOT NULL DEFAULT 0,
   problema_relatado TEXT    NOT NULL,
   servico_executado TEXT,
-  valor             REAL,
-  status            TEXT    NOT NULL DEFAULT 'Aberta'
+  valor_centavos    INTEGER,                    -- preço, em centavos
+  status            TEXT    NOT NULL
+);
+
+-- cada resposta do cliente a um valor
+CREATE TABLE aprovacoes (
+  id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  ordem_id       INTEGER NOT NULL REFERENCES ordens_servico (id),
+  origem         TEXT    NOT NULL, -- 'balcao' | 'orcamento' | 'novoValor'
+  aprovado       INTEGER NOT NULL, -- 1 = aprovou, 0 = recusou
+  servico        TEXT    NOT NULL,
+  valor_centavos INTEGER,          -- em centavos
+  data_resposta  INTEGER NOT NULL  -- unix epoch em SEGUNDOS
+);
+
+-- dinheiro recebido
+CREATE TABLE pagamentos (
+  id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  ordem_id       INTEGER NOT NULL REFERENCES ordens_servico (id),
+  valor_centavos INTEGER NOT NULL, -- em centavos
+  forma          TEXT    NOT NULL, -- 'pix' | 'dinheiro' | 'debito' | 'credito'
+  data_pagamento INTEGER NOT NULL  -- unix epoch em SEGUNDOS
 );
 ''';
 
@@ -41,32 +73,39 @@ CREATE TABLE ordens_servico (
 const String notasDeDominioTelecell = '''
 REGRAS DE DOMÍNIO (obrigatórias):
 
-1. DATAS: `data_entrada` é INTEGER (unix epoch em segundos), não texto.
+1. DATAS: `data_entrada`, `data_resposta` e `data_pagamento` são INTEGER
+   (unix epoch em segundos), não texto.
    - Para exibir:  strftime('%Y-%m', data_entrada, 'unixepoch', 'localtime')
    - Para filtrar: data_entrada >= CAST(strftime('%s','now','-30 days') AS INTEGER)
-   - NUNCA compare `data_entrada` diretamente com uma string de data.
+   - NUNCA compare essas colunas diretamente com uma string de data.
 
-2. BOOLEANOS: `check_display` e `check_touch` são INTEGER 0/1, não TRUE/FALSE.
+2. BOOLEANOS: `aprovado` e as colunas `check_` e `deixou_` são INTEGER 0/1,
+   não TRUE/FALSE.
 
 3. STATUS: valores realmente gravados pelo app são
-   'Aberta', 'Pendente', 'Em Manutenção', 'Aguardando Retirada',
-   'Concluído' e 'Concluída' (o app grava as duas grafias).
-   - Para "finalizadas" use: status IN ('Concluído','Concluída')
-   - Para "em aberto" use:   status NOT IN ('Concluído','Concluída')
+   'Pendente', 'Em Manutenção', 'Aguardando Retirada' e 'Concluído'.
+   - Para "finalizadas" use: status = 'Concluído'
+   - Para "em aberto" use:   status <> 'Concluído'
 
 4. TIPO_REGISTRO: 'OS' ou 'Orçamento' (com cedilha e til).
    - Prefira `tipo_registro = 'OS'` e `tipo_registro <> 'OS'` para evitar
      falhas de acentuação.
+   - Orçamento aprovado vira 'OS'. Quem continua 'Orçamento' está sem resposta
+     ou foi recusado.
 
-5. VALOR: REAL e NULLABLE. Sempre use COALESCE(valor, 0) em SUM/AVG.
+5. FATURAMENTO é o dinheiro recebido: SUM(valor_centavos) / 100.0 da tabela
+   `pagamentos`, pela `data_pagamento`.
+   - NUNCA use `ordens_servico.valor_centavos` para faturamento: é só o preço,
+     e fica NULL enquanto o orçamento não tem preço.
 
-6. MARCA_MODELO: campo concatenado — 'Modelo - Cor (Armazenamento)'.
-   Não existe coluna `armazenamento_gb`. Para agrupar por família de aparelho
-   use LIKE ou substr, não igualdade exata.
+6. MODELO E CLIENTE não estão em `ordens_servico`. O caminho é:
+   JOIN aparelhos a ON a.id = o.aparelho_id
+   JOIN clientes c ON c.id = a.cliente_id
 
 7. AGREGUE, NÃO LISTE: prefira COUNT/SUM/AVG/GROUP BY a devolver linhas cruas.
 
-8. Só existem duas tabelas: `clientes` e `ordens_servico`.
+8. Só existem cinco tabelas: `clientes`, `aparelhos`, `ordens_servico`,
+   `aprovacoes` e `pagamentos`.
 ''';
 
 /// Prompt de sistema da ETAPA 1 (Text-to-SQL).
@@ -93,7 +132,7 @@ $notasDeDominioTelecell$restricaoPii
 
 EXEMPLO
 Pergunta: quanto faturei nos últimos 30 dias?
-SELECT ROUND(SUM(COALESCE(valor,0)),2) AS faturamento_total, COUNT(*) AS total_ordens FROM ordens_servico WHERE tipo_registro = 'OS' AND status IN ('Concluído','Concluída') AND data_entrada >= CAST(strftime('%s','now','-30 days') AS INTEGER)
+SELECT ROUND(COALESCE(SUM(valor_centavos),0)/100.0,2) AS faturamento_total, COUNT(DISTINCT ordem_id) AS total_ordens FROM pagamentos WHERE data_pagamento >= CAST(strftime('%s','now','-30 days') AS INTEGER)
 ''';
 }
 

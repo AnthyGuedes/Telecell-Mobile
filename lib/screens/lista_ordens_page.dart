@@ -1,23 +1,42 @@
 import 'package:flutter/material.dart';
-import 'package:drift/drift.dart' as drift;
+import 'package:flutter/services.dart' show SystemNavigator;
+import '../dados/loja.dart';
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
+import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
+import 'atualiza_sozinha.dart';
+import 'cadastro_os_page.dart';
+import 'detalhes_os_page.dart';
+import 'enderecos.dart';
+import 'linha_da_ordem.dart';
+import 'moldura.dart';
 
 class ListaOrdensPage extends StatefulWidget {
-  const ListaOrdensPage({super.key});
+  /// Começa na aba de clientes.
+  final bool clientes;
+
+  /// Mostra só as ordens com este status.
+  final String? status;
+
+  /// No computador, a OS que já começa aberta ao lado da lista.
+  final int? aberta;
+
+  const ListaOrdensPage({super.key, this.clientes = false, this.status, this.aberta});
 
   @override
   State<ListaOrdensPage> createState() => _ListaOrdensPageState();
 }
 
-class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProviderStateMixin {
-  final AppDatabase _db = AppDatabase();
+class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProviderStateMixin, AtualizaSozinha {
+  final Loja _loja = Loja();
   late TabController _tabController;
   
   // Dados de Ordens
   List<OrdemComCliente> _todasAsOrdens = [];
   List<OrdemComCliente> _ordensExibidas = [];
   bool _carregandoOrdens = true;
-  String _filtroStatus = 'Todos';
+  late String _filtroStatus = widget.status ?? 'Todos';
   String _filtroTipo = 'Todos';
   String _buscaOrdemQuery = '';
 
@@ -30,26 +49,9 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    // A aba padrão será definida no didChangeDependencies caso seja passado algum argumento
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.clientes ? 1 : 0);
     _carregarOrdens();
     _carregarClientes();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Captura aba inicial se passada por argumento (0: ordens, 1: clientes)
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is int) {
-      _tabController.index = args;
-    } else if (args is Map<String, dynamic>) {
-      _tabController.index = args['tabIndex'] ?? 0;
-      if (args['statusFilter'] != null) {
-        _filtroStatus = args['statusFilter'];
-        _aplicarFiltrosOrdens();
-      }
-    }
   }
 
   @override
@@ -58,18 +60,53 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     super.dispose();
   }
 
+  late int? _aberta = widget.aberta;
+
+  // Uma chave por OS aberta: trocar de OS fecha a anterior, que solta a trava
+  // dela, e mudar o tamanho da janela não perde o que foi digitado.
+  GlobalKey _chaveDaAberta = GlobalKey();
+
+  Future<void> _abrirOrdem(int id) async {
+    if (!ehComputador(context)) {
+      await Navigator.pushNamed(context, Enderecos.os(id));
+      return _carregarOrdens();
+    }
+    if (id == _aberta || !(await Moldura.de(context)?.podeSair() ?? true) || !mounted) return;
+    _mostrarAoLado(id);
+  }
+
+  void _mostrarAoLado(int? id) {
+    setState(() {
+      _aberta = id;
+      _chaveDaAberta = GlobalKey();
+    });
+    // Atualizar a página volta para esta OS
+    SystemNavigator.routeInformationUpdated(
+      uri: Uri.parse(id != null
+          ? Enderecos.os(id)
+          : _filtroStatus == 'Todos'
+              ? Enderecos.ordens
+              : Enderecos.ordensCom(_filtroStatus)),
+      replace: true,
+    );
+    atualizarEmSilencio();
+  }
+
   Future<void> _carregarOrdens() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregandoOrdens = true;
     });
     try {
-      final ordens = await _db.listarOrdensComCliente();
+      final ordens = await _loja.listarOrdensComCliente();
+      if (!mounted) return;
       setState(() {
         _todasAsOrdens = ordens;
         _aplicarFiltrosOrdens();
         _carregandoOrdens = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoOrdens = false;
       });
@@ -78,21 +115,39 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   }
 
   Future<void> _carregarClientes() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregandoClientes = true;
     });
     try {
-      final clientes = await _db.listarClientes();
+      final clientes = await _loja.listarClientes();
+      if (!mounted) return;
       setState(() {
         _todosOsClientes = clientes;
         _filtrarClientes(_buscaClienteQuery);
         _carregandoClientes = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
       });
       _mostrarMensagem('Erro ao carregar clientes: $e');
+    }
+  }
+
+  @override
+  Future<void> atualizarEmSilencio() async {
+    try {
+      final ordens = await _loja.listarOrdensComCliente();
+      final clientes = await _loja.listarClientes();
+      if (!mounted) return;
+      _todasAsOrdens = ordens;
+      _todosOsClientes = clientes;
+      _aplicarFiltrosOrdens();
+      _filtrarClientes(_buscaClienteQuery);
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
     }
   }
 
@@ -103,20 +158,15 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         final query = _buscaOrdemQuery.toLowerCase();
         final matchBusca = query.isEmpty ||
             item.cliente.nome.toLowerCase().contains(query) ||
-            item.cliente.cpf.toLowerCase().contains(query) ||
-            item.ordem.imei.toLowerCase().contains(query) ||
-            item.ordem.marcaModelo.toLowerCase().contains(query) ||
+            item.cliente.cpf.toLowerCase().contains(normalizarCpf(query)) ||
+            item.nomeAparelho.toLowerCase().contains(query) ||
             '#${item.ordem.id}' == query ||
             item.ordem.id.toString() == query;
 
         // Filtro de Status
         bool matchStatus = true;
         if (_filtroStatus != 'Todos') {
-          if (_filtroStatus == 'Pendente') {
-            matchStatus = item.ordem.status == 'Pendente' || item.ordem.status == 'Aberta';
-          } else {
-            matchStatus = item.ordem.status == _filtroStatus;
-          }
+          matchStatus = item.ordem.status == _filtroStatus;
         }
 
         // Filtro de Tipo (OS ou Orçamento)
@@ -148,7 +198,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         final lower = query.toLowerCase();
         _clientesExibidos = _todosOsClientes.where((c) {
           return c.nome.toLowerCase().contains(lower) ||
-              c.cpf.toLowerCase().contains(lower) ||
+              c.cpf.toLowerCase().contains(normalizarCpf(lower)) ||
               c.telefone.toLowerCase().contains(lower);
         }).toList();
       }
@@ -192,7 +242,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       labelText: 'Nome Completo',
                       prefixIcon: Icon(Icons.person),
                     ),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Nome é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -203,7 +253,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       hintText: '(DD) 9XXXX-XXXX',
                     ),
                     keyboardType: TextInputType.phone,
-                    validator: (v) => v == null || v.isEmpty ? 'Telefone é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Telefone é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -214,7 +264,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       hintText: '000.000.000-00',
                     ),
                     keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.isEmpty ? 'CPF é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'CPF é obrigatório' : null,
                   ),
                 ],
               ),
@@ -228,17 +278,27 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
             ElevatedButton(
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
-                  final novoCliente = ClientesCompanion(
-                    nome: drift.Value(nomeController.text.trim()),
-                    telefone: drift.Value(telefoneController.text.trim()),
-                    cpf: drift.Value(cpfController.text.trim()),
-                  );
                   try {
-                    await _db.inserirCliente(novoCliente);
+                    final existente = await _loja.buscarClientePorCpf(cpfController.text);
+                    if (!context.mounted) return;
+                    if (existente != null) {
+                      if (!await usarCadastroExistente(context, existente) || !context.mounted) return;
+                      Navigator.pop(context);
+                      _mostrarHistoricoCliente(existente);
+                      return;
+                    }
+                    await _loja.inserirCliente(
+                      nome: nomeController.text,
+                      telefone: telefoneController.text,
+                      cpf: cpfController.text,
+                    );
                     if (!context.mounted) return;
                     Navigator.pop(context);
                     _mostrarMensagem('Cliente cadastrado com sucesso!');
                     _carregarClientes();
+                  } on RegraException catch (e) {
+                    if (!context.mounted) return;
+                    _avisarImpedimento(e.motivo);
                   } catch (e) {
                     if (!context.mounted) return;
                     _mostrarMensagem('Erro ao cadastrar: $e');
@@ -261,9 +321,10 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   // Abre janela para editar cliente
   void _mostrarDialogoEditarCliente(Cliente cliente) {
     final nomeController = TextEditingController(text: cliente.nome);
-    final cpfController = TextEditingController(text: cliente.cpf);
+    final cpfController = TextEditingController(text: cliente.cpfFormatado);
     final telefoneController = TextEditingController(text: cliente.telefone);
     final formKey = GlobalKey<FormState>();
+    var antes = cliente;
 
     showDialog(
       context: context,
@@ -286,21 +347,21 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                   TextFormField(
                     controller: nomeController,
                     decoration: const InputDecoration(labelText: 'Nome Completo', prefixIcon: Icon(Icons.person)),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Nome é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: telefoneController,
                     decoration: const InputDecoration(labelText: 'Telefone', prefixIcon: Icon(Icons.phone)),
                     keyboardType: TextInputType.phone,
-                    validator: (v) => v == null || v.isEmpty ? 'Telefone é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Telefone é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: cpfController,
                     decoration: const InputDecoration(labelText: 'CPF', prefixIcon: Icon(Icons.badge)),
                     keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.isEmpty ? 'CPF é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'CPF é obrigatório' : null,
                   ),
                 ],
               ),
@@ -321,12 +382,17 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                     cpf: cpfController.text.trim(),
                   );
                   try {
-                    await _db.atualizarCliente(clienteAtualizado);
+                    await _loja.atualizarCliente(clienteAtualizado, antes: antes);
                     if (!context.mounted) return;
                     Navigator.pop(context);
                     _mostrarMensagem('Cliente atualizado!');
                     _carregarClientes();
                     _carregarOrdens(); // Atualiza também ordens, pois o nome do cliente pode ter mudado
+                  } on RegraException catch (e) {
+                    // Depois do aviso, salvar de novo é escolha da pessoa.
+                    if (e is CadastroMudou) antes = e.atual;
+                    if (!context.mounted) return;
+                    _avisarImpedimento(e.motivo);
                   } catch (e) {
                     if (!context.mounted) return;
                     _mostrarMensagem('Erro ao atualizar: $e');
@@ -346,25 +412,36 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     );
   }
 
+  // Em janela própria: com outra janela aberta, o aviso de rodapé ficaria atrás
+  void _avisarImpedimento(String motivo) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ação Impedida'),
+        content: Text(motivo),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Ok'),
+          )
+        ],
+      ),
+    );
+  }
+
   // Deleta o cliente (se não houver ordens vinculadas, ou confirma)
   void _excluirCliente(Cliente cliente) async {
-    final ordens = await _db.listarOrdensPorCliente(cliente.id);
+    final List<OrdemComCliente> ordens;
+    try {
+      ordens = await _loja.listarOrdensComCliente(clienteId: cliente.id);
+    } on RegraException catch (e) {
+      if (mounted) _mostrarMensagem(e.motivo);
+      return;
+    }
     if (!mounted) return;
     if (ordens.isNotEmpty) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Ação Impedida'),
-          content: Text(
-            'Não é possível excluir o cliente ${cliente.nome} porque ele possui ${ordens.length} ordens de serviço ativas no histórico. Exclua as ordens de serviço primeiro.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Ok'),
-            )
-          ],
-        ),
+      _avisarImpedimento(
+        'Não é possível excluir o cliente ${cliente.nome} porque ele possui ${ordens.length} ordens de serviço ativas no histórico. Exclua as ordens de serviço primeiro.',
       );
       return;
     }
@@ -384,7 +461,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     if (!mounted) return;
     if (confirmar == true) {
       try {
-        await _db.excluirCliente(cliente.id);
+        await _loja.excluirCliente(cliente.id);
         if (!mounted) return;
         _mostrarMensagem('Cliente excluído!');
         _carregarClientes();
@@ -402,7 +479,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     });
     
     try {
-      final ordens = await _db.listarOrdensPorCliente(cliente.id);
+      final ordens = await _loja.listarOrdensComCliente(clienteId: cliente.id);
       if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
@@ -454,7 +531,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'CPF: ${cliente.cpf} • Tel: ${cliente.telefone}',
+                              'CPF: ${cliente.cpfFormatado} • Tel: ${cliente.telefone}',
                               style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                             ),
                           ],
@@ -505,19 +582,18 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           itemCount: ordens.length,
                           itemBuilder: (context, index) {
-                            final ordem = ordens[index];
+                            final item = ordens[index];
+                            final ordem = item.ordem;
                             
                             Color statusColor;
                             switch (ordem.status.toLowerCase()) {
                               case 'pendente':
-                              case 'aberta':
                                 statusColor = const Color(0xFFE67E22);
                                 break;
                               case 'em manutenção':
                                 statusColor = const Color(0xFF2980B9);
                                 break;
                                case 'aguardando retirada':
-                              case 'aguardo de retirada':
                                 statusColor = const Color(0xFF8E44AD);
                                 break;
                               case 'concluído':
@@ -537,12 +613,12 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                                title: Text(ordem.marcaModelo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                title: Text(item.nomeAparelho, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const SizedBox(height: 4),
-                                    Text('CPF: ${ordem.imei}', style: const TextStyle(fontSize: 12)),
+                                    Text('CPF: ${cliente.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Entrada: ${ordem.dataEntrada.day.toString().padLeft(2, '0')}/${ordem.dataEntrada.month.toString().padLeft(2, '0')}/${ordem.dataEntrada.year}',
@@ -561,7 +637,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      ordem.valor != null ? 'R\$ ${ordem.valor!.toStringAsFixed(2)}' : 'Orçamento',
+                                      ordem.valorCentavos != null ? formatarReais(ordem.valorCentavos!) : 'Orçamento',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
@@ -572,11 +648,11 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                 ),
                                 onTap: () {
                                   Navigator.pop(context); // fecha bottom sheet
-                                  Navigator.pushNamed(
-                                    context, 
-                                    '/detalhes-os', 
-                                    arguments: OrdemComCliente(ordem: ordem, cliente: cliente),
-                                  ).then((_) {
+                                  if (ehComputador(this.context)) {
+                                    irPara(this.context, Enderecos.os(item.ordem.id));
+                                    return;
+                                  }
+                                  Navigator.pushNamed(context, Enderecos.os(item.ordem.id)).then((_) {
                                     _carregarOrdens();
                                     _carregarClientes();
                                   });
@@ -592,6 +668,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         },
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
       });
@@ -601,6 +678,10 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final computador = ehComputador(context);
+    if (computador && _tabController.index == 1) return _buildClientesNoComputador();
+    if (computador || _aberta != null) return _buildLadoALado(computador);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -612,7 +693,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.blue[100],
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          labelStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.bold, fontSize: 15),
           tabs: const [
             Tab(icon: Icon(Icons.assignment), text: 'Serviços & Orçamentos'),
             Tab(icon: Icon(Icons.people), text: 'Nossos Clientes'),
@@ -642,7 +723,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         onPressed: () {
           if (_tabController.index == 0) {
             // Nova OS
-            Navigator.pushNamed(context, '/cadastro-os', arguments: 'OS').then((_) => _carregarOrdens());
+            Navigator.pushNamed(context, Enderecos.novaOs).then((_) => _carregarOrdens());
           } else {
             // Novo Cliente
             _mostrarDialogoCriarCliente();
@@ -651,6 +732,74 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         backgroundColor: const Color(0xFF1565C0),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add, size: 28),
+      ),
+    );
+  }
+
+  Widget _buildAtualizar() => IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Atualizar',
+        onPressed: () {
+          _carregarOrdens();
+          _carregarClientes();
+        },
+      );
+
+  Widget _buildClientesNoComputador() => Scaffold(
+        backgroundColor: const Color(0xFFF5F7FA),
+        appBar: AppBar(
+          title: const Text('Clientes'),
+          automaticallyImplyLeading: false,
+          actions: [_buildAtualizar()],
+        ),
+        body: LarguraDeLeitura(child: _buildClientesTab()),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _mostrarDialogoCriarCliente,
+          backgroundColor: const Color(0xFF1565C0),
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.person_add),
+          label: const Text('Novo Cliente'),
+        ),
+      );
+
+  // A lista à esquerda e a OS à direita. Se a janela ficar estreita com uma OS
+  // aberta, só ela aparece.
+  Widget _buildLadoALado(bool computador) {
+    final aberta = _aberta;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      body: Row(
+        children: [
+          if (computador) ...[
+            SizedBox(
+              width: (MediaQuery.sizeOf(context).width * 0.28).clamp(330, 460),
+              child: Scaffold(
+                backgroundColor: Colors.white,
+                appBar: AppBar(
+                  title: const Text('Ordens'),
+                  automaticallyImplyLeading: false,
+                  actions: [_buildAtualizar()],
+                ),
+                body: _buildServicosTab(),
+              ),
+            ),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(
+            child: aberta == null
+                ? Center(
+                    child: Text('Clique em uma ordem para abrir aqui.',
+                        style: TextStyle(fontSize: 15, color: Colors.grey[600])),
+                  )
+                : DetalhesOsPage(
+                    key: _chaveDaAberta,
+                    ordemId: aberta,
+                    aoFechar: () => _mostrarAoLado(null),
+                    aoAbrirOutra: _abrirOrdem,
+                    aoMudar: atualizarEmSilencio,
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -689,7 +838,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         ),
         
         // Filtros (Tipo e Status)
-        _buildFiltrosBar(),
+        ehComputador(context) ? _buildFiltrosEmLinha() : _buildFiltrosBar(),
 
         // Lista de Ordens
         Expanded(
@@ -705,11 +854,19 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: ehComputador(context)
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   itemCount: _ordensExibidas.length,
                   itemBuilder: (context, index) {
                     final item = _ordensExibidas[index];
-                    return _buildOrdemCard(item);
+                    return ehComputador(context)
+                        ? LinhaDaOrdem(
+                            item: item,
+                            aberta: item.ordem.id == _aberta,
+                            aoTocar: () => _abrirOrdem(item.ordem.id),
+                          )
+                        : _buildOrdemCard(item);
                   },
                 ),
         ),
@@ -717,9 +874,45 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     );
   }
 
+  static const _todosOsStatus = ['Todos', 'Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
+  static const _todosOsTipos = ['Todos', 'OS', 'Orçamento'];
+
+  // Na lista estreita do computador, os botões de filtro não cabem
+  Widget _buildFiltrosEmLinha() {
+    Widget filtro(String nome, String valor, List<String> opcoes, ValueChanged<String> aoMudar) =>
+        DropdownButtonFormField<String>(
+          value: opcoes.contains(valor) ? valor : 'Todos',
+          isExpanded: true,
+          isDense: true,
+          decoration: InputDecoration(labelText: nome),
+          items: [
+            for (final opcao in opcoes)
+              DropdownMenuItem(
+                value: opcao,
+                child: Text(opcao, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              ),
+          ],
+          onChanged: (nova) {
+            aoMudar(nova!);
+            _aplicarFiltrosOrdens();
+          },
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        children: [
+          Expanded(flex: 2, child: filtro('Tipo', _filtroTipo, _todosOsTipos, (v) => _filtroTipo = v)),
+          const SizedBox(width: 10),
+          Expanded(flex: 3, child: filtro('Status', _filtroStatus, _todosOsStatus, (v) => _filtroStatus = v)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFiltrosBar() {
-    final statusList = ['Todos', 'Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
-    final tiposList = ['Todos', 'OS', 'Orçamento'];
+    final statusList = _todosOsStatus;
+    final tiposList = _todosOsTipos;
 
     return Container(
       color: Colors.white,
@@ -812,7 +1005,6 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     Color statusColor;
     switch (item.ordem.status.toLowerCase()) {
       case 'pendente':
-      case 'aberta':
         statusColor = const Color(0xFFE67E22);
         break;
       case 'em manutenção':
@@ -820,7 +1012,6 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         statusColor = const Color(0xFF2980B9);
         break;
       case 'aguardando retirada':
-      case 'aguardo de retirada':
         statusColor = const Color(0xFF8E44AD);
         break;
       case 'concluído':
@@ -843,7 +1034,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          Navigator.pushNamed(context, '/detalhes-os', arguments: item).then((_) => _carregarOrdens());
+          _abrirOrdem(item.ordem.id);
         },
         child: Padding(
           padding: const EdgeInsets.all(14.0),
@@ -892,7 +1083,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
               ),
               const SizedBox(height: 12),
               Text(
-                item.ordem.marcaModelo,
+                item.nomeAparelho,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
               ),
               const SizedBox(height: 6),
@@ -915,18 +1106,18 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.ordem.imei}',
+                        'CPF: ${item.cliente.cpfFormatado}',
                         style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                       ),
                     ],
                   ),
                   Text(
-                    item.ordem.valor != null ? 'R\$ ${item.ordem.valor!.toStringAsFixed(2)}' : 'A definir',
+                    item.ordem.valorCentavos != null ? formatarReais(item.ordem.valorCentavos!) : 'A definir',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: item.ordem.valor != null ? const Color(0xFF2C3E50) : Colors.grey[400],
-                      fontStyle: item.ordem.valor != null ? FontStyle.normal : FontStyle.italic,
+                      color: item.ordem.valorCentavos != null ? const Color(0xFF2C3E50) : Colors.grey[400],
+                      fontStyle: item.ordem.valorCentavos != null ? FontStyle.normal : FontStyle.italic,
                     ),
                   ),
                 ],
@@ -1002,7 +1193,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                           children: [
                             const SizedBox(height: 4),
                             Text('Tel: ${cliente.telefone}', style: const TextStyle(fontSize: 12)),
-                            Text('CPF: ${cliente.cpf}', style: const TextStyle(fontSize: 12)),
+                            Text('CPF: ${cliente.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                           ],
                         ),
                         trailing: Row(

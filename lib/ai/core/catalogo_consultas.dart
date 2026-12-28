@@ -36,13 +36,12 @@ class CatalogoConsultas {
         'ticket medio', 'ticket médio', 'fatura'],
       sql: '''
 SELECT
-  COUNT(*)                              AS ordens_finalizadas,
-  ROUND(SUM(COALESCE(valor, 0)), 2)     AS faturamento_total,
-  ROUND(AVG(COALESCE(valor, 0)), 2)     AS ticket_medio
-FROM ordens_servico
-WHERE tipo_registro = 'OS'
-  AND status IN ('Concluído', 'Concluída', 'Aguardando Retirada')
-  AND data_entrada >= CAST(strftime('%s', 'now', '-30 days') AS INTEGER)''',
+  COUNT(DISTINCT ordem_id)                           AS ordens_com_pagamento,
+  ROUND(COALESCE(SUM(valor_centavos), 0) / 100.0, 2) AS faturamento_total,
+  ROUND(COALESCE(SUM(valor_centavos) / 100.0 / COUNT(DISTINCT ordem_id), 0), 2)
+    AS ticket_medio
+FROM pagamentos
+WHERE data_pagamento >= CAST(strftime('%s', 'now', '-30 days') AS INTEGER)''',
     ),
     ConsultaCurada(
       id: 'volume_por_status',
@@ -67,7 +66,7 @@ SELECT
   ROUND(AVG((CAST(strftime('%s','now') AS INTEGER) - data_entrada) / 86400.0), 1)
     AS dias_medios_em_aberto
 FROM ordens_servico
-WHERE status NOT IN ('Concluído', 'Concluída')
+WHERE status <> 'Concluído'
 GROUP BY status
 ORDER BY dias_medios_em_aberto DESC''',
     ),
@@ -78,11 +77,13 @@ ORDER BY dias_medios_em_aberto DESC''',
         'mais atendido', 'curva abc', 'estoque'],
       sql: '''
 SELECT
-  marca_modelo,
-  COUNT(*)                          AS volume,
-  ROUND(SUM(COALESCE(valor, 0)), 2) AS receita
-FROM ordens_servico
-GROUP BY marca_modelo
+  a.modelo,
+  COUNT(DISTINCT o.id)                                 AS volume,
+  ROUND(COALESCE(SUM(p.valor_centavos), 0) / 100.0, 2) AS receita
+FROM ordens_servico o
+INNER JOIN aparelhos a ON a.id = o.aparelho_id
+LEFT JOIN pagamentos p ON p.ordem_id = o.id
+GROUP BY a.modelo
 ORDER BY volume DESC
 LIMIT 10''',
     ),
@@ -94,26 +95,41 @@ LIMIT 10''',
       sql: '''
 SELECT
   c.nome,
-  COUNT(o.id)                         AS atendimentos,
-  ROUND(SUM(COALESCE(o.valor, 0)), 2) AS total_gasto
+  COUNT(DISTINCT o.id)                                 AS atendimentos,
+  ROUND(COALESCE(SUM(p.valor_centavos), 0) / 100.0, 2) AS total_gasto
 FROM ordens_servico o
-INNER JOIN clientes c ON c.id = o.cliente_id
+INNER JOIN aparelhos a ON a.id = o.aparelho_id
+INNER JOIN clientes c ON c.id = a.cliente_id
+LEFT JOIN pagamentos p ON p.ordem_id = o.id
 GROUP BY c.id, c.nome
 ORDER BY total_gasto DESC
 LIMIT 10''',
     ),
     ConsultaCurada(
       id: 'conversao_orcamento',
-      titulo: 'Ordens de serviço x orçamentos',
+      titulo: 'Orçamentos aprovados, recusados e em aberto',
       gatilhos: ['orcamento', 'orçamento', 'orcamentos', 'orçamentos',
         'conversao', 'conversão', 'aprovacao', 'aprovação'],
       sql: '''
 SELECT
-  tipo_registro,
-  COUNT(*)                          AS quantidade,
-  ROUND(SUM(COALESCE(valor, 0)), 2) AS valor_total
-FROM ordens_servico
-GROUP BY tipo_registro''',
+  CASE
+    WHEN o.tipo_registro = 'OS' THEN 'Aprovado'
+    WHEN o.status = 'Pendente' THEN 'Aguardando resposta'
+    ELSE 'Recusado'
+  END AS situacao,
+  COUNT(*) AS quantidade,
+  ROUND(SUM(COALESCE(CASE
+    WHEN o.status = 'Pendente' THEN o.valor_centavos
+    ELSE a.valor_centavos
+  END, 0)) / 100.0, 2) AS valor_orcado
+FROM ordens_servico o
+LEFT JOIN aprovacoes a ON a.id = (
+  SELECT MAX(id) FROM aprovacoes
+  WHERE ordem_id = o.id AND origem = 'orcamento'
+)
+WHERE o.tipo_registro <> 'OS' OR a.id IS NOT NULL
+GROUP BY situacao
+ORDER BY quantidade DESC''',
     ),
     ConsultaCurada(
       id: 'serie_mensal',
@@ -123,10 +139,18 @@ GROUP BY tipo_registro''',
         'últimos meses'],
       sql: '''
 SELECT
-  strftime('%Y-%m', data_entrada, 'unixepoch', 'localtime') AS mes,
-  COUNT(*)                          AS ordens,
-  ROUND(SUM(COALESCE(valor, 0)), 2) AS faturamento
-FROM ordens_servico
+  mes,
+  SUM(ordens)                      AS ordens,
+  ROUND(SUM(centavos) / 100.0, 2)  AS faturamento
+FROM (
+  SELECT strftime('%Y-%m', data_entrada, 'unixepoch', 'localtime') AS mes,
+         1 AS ordens, 0 AS centavos
+  FROM ordens_servico
+  UNION ALL
+  SELECT strftime('%Y-%m', data_pagamento, 'unixepoch', 'localtime'),
+         0, valor_centavos
+  FROM pagamentos
+)
 GROUP BY mes
 ORDER BY mes DESC
 LIMIT 12''',

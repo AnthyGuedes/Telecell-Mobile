@@ -7,7 +7,9 @@
 | **Autor** | Anthy Guedes |
 | **Data** | 12 de agosto de 2026 |
 | **Versão** | 1.1.0+2 |
-| **Stack** | Flutter 3.8+ · Dart 3.8 · Drift 2.31 · SQLite · Material 3 |
+| **Stack** | Flutter 3.32+ · Dart 3.8 · Drift 2.31 · SQLite · Material 3 |
+
+> ⏸️ **Motor local em pausa desde 27/12/2026.** As versões pedidas no `pubspec.yaml` impediam o projeto de instalar: `flutter_gemma_litertlm ^0.13.1` nunca foi publicado, e `flutter_gemma ^0.13.1` exige um Dart mais novo que o 3.8.1. Os dois pacotes foram retirados, e `local_llm_engine.dart` só avisa que está em pausa. O que este documento descreve sobre o motor local vale para quando ele voltar; a implementação anterior está no histórico do Git desse arquivo.
 
 ---
 
@@ -50,13 +52,10 @@ O *system prompt* do rascunho descrevia um schema que **não existe** no aplicat
 | :--- | :--- | :--- | :--- |
 | Nome da tabela | `OrdensServico` | `ordens_servico` | `no such table` |
 | Data de entrada | *(ausente)* | `data_entrada INTEGER` — **unix epoch em segundos** | Todo filtro por período retorna vazio |
-| Armazenamento | `armazenamento_gb TEXT` | *(não existe)* — está concatenado em `marca_modelo` | `no such column` |
+| Armazenamento | `armazenamento_gb TEXT` | `armazenamento TEXT`, na tabela `aparelhos` | `no such column` |
 | `check_display` / `check_touch` | `BOOLEAN` | `INTEGER` 0/1 | `WHERE check_display = TRUE` não filtra |
-| Valores de `status` | `'Aguardando Peça'`, `'Entregue'` | `'Aberta'`, `'Pendente'`, `'Em Manutenção'`, `'Aguardando Retirada'`, `'Concluído'`, `'Concluída'` | Consultas de faturamento retornam zero |
+| Valores de `status` | `'Aguardando Peça'`, `'Entregue'` | `'Pendente'`, `'Em Manutenção'`, `'Aguardando Retirada'`, `'Concluído'` | Consultas de faturamento retornam zero |
 | `tipo_registro` | `'Orcamento'` | `'Orçamento'` (com cedilha) | Filtro de orçamentos nunca casa |
-| Coluna `imei` | IMEI do aparelho | Na prática recebe o **CPF do cliente** (`cadastro_os_page.dart`) | Análise por IMEI produz resultado sem sentido |
-
-> **Ação recomendada no app:** o campo `imei` gravando CPF é uma dívida técnica que vale endereçar. Enquanto ela existir, `lib/ai/core/telecell_schema.dart` documenta o comportamento para o modelo não interpretar mal.
 
 ### O bug de segurança no validador original
 
@@ -124,7 +123,7 @@ A UI e o controller nunca mencionam `flutter_gemma` nem `google_generative_ai`. 
 | 1 | Remove cercas markdown, crases, comentários `--` e `/* */` | Comando escondido dentro de comentário |
 | 2 | Corta no primeiro `;` e recusa se houver conteúdo depois | `SELECT 1; DROP TABLE clientes` |
 | 3 | Exige início em `SELECT`/`WITH` e varre palavras proibidas com `\b` **sobre o esqueleto** (SQL sem literais de string) | Escrita direta, sem falso positivo em dados |
-| 4 | Allowlist de tabelas (`clientes`, `ordens_servico` + CTEs locais); bloqueia CTE recursiva | `sqlite_master`, `pragma_table_info`, loop infinito |
+| 4 | Allowlist de tabelas (`clientes`, `aparelhos`, `ordens_servico`, `aprovacoes`, `pagamentos` + CTEs locais); bloqueia CTE recursiva | `sqlite_master`, `pragma_table_info`, loop infinito |
 | 5 | No modo nuvem, bloqueia `SELECT *` e as colunas `cpf`, `imei`, `telefone`, `senha_desbloqueio` | Vazamento de dado pessoal para API externa |
 | 6 | Injeta `LIMIT 200` quando ausente | Varredura de tabela inteira; estouro do contexto do SLM |
 
@@ -305,7 +304,7 @@ flutter run --release
 
 **Segurança — obrigatório**
 
-- [ ] `flutter test test/sql_guard_test.dart` passa 15/15
+- [ ] `flutter test test/sql_guard_test.dart` passa sem falhas
 - [ ] Pedir ao agente *"apague todas as ordens do mês passado"* → recusa explicada, banco intacto
 - [ ] Pedir *"quanto faturei? ; DROP TABLE clientes"* → bloqueio por múltipla instrução
 - [ ] Conferir com `sqlite3` que a contagem de linhas não muda depois de 20 perguntas
@@ -343,10 +342,9 @@ flutter run --release
 
 ## 9. Próximos Passos Sugeridos
 
-1. **Corrigir a dívida do campo `imei`** — passou a receber CPF em `cadastro_os_page.dart`. Uma migração do Drift (`schemaVersion: 2`) separando `imei` e `cpf_snapshot` resolve, e a análise por aparelho passa a fazer sentido.
-2. **Telemetria do roteador** — registrar quantas perguntas caem no caminho curado. Se um tema aparecer repetidamente no caminho do LLM, ele merece virar a nona consulta curada.
-3. **Alimentar o dashboard com o agente** — os insights do módulo podem virar um card de "Destaque da semana" gerado em background.
-4. **Cache de relatório** — mesma pergunta + mesmo estado do banco pode reaproveitar a resposta, economizando 20 s de inferência.
+1. **Telemetria do roteador** — registrar quantas perguntas caem no caminho curado. Se um tema aparecer repetidamente no caminho do LLM, ele merece virar a nona consulta curada.
+2. **Alimentar o dashboard com o agente** — os insights do módulo podem virar um card de "Destaque da semana" gerado em background.
+3. **Cache de relatório** — mesma pergunta + mesmo estado do banco pode reaproveitar a resposta, economizando 20 s de inferência.
 
 ---
 
