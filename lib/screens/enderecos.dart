@@ -6,6 +6,7 @@ import 'dashboard_page.dart';
 import 'detalhes_os_page.dart';
 import 'inteligencia_estoque_page.dart';
 import 'lista_ordens_page.dart';
+import 'moldura.dart';
 import 'perfis_page.dart';
 
 /// O endereço de cada tela. O que ela precisa para abrir vai nele, e não na
@@ -41,5 +42,16 @@ Route<void>? abrirEndereco(RouteSettings pedido) {
     '/perfis' when Loja().perfil?.dono ?? false => const PerfisPage(),
     _ => null,
   };
-  return tela == null ? null : MaterialPageRoute<void>(settings: pedido, builder: (_) => tela);
+  if (tela == null) return null;
+  return _Tela(settings: pedido, builder: (_) => Moldura(endereco: pedido.name!, child: tela));
+}
+
+/// No computador a tela troca sem animação, para o menu não se mexer.
+class _Tela extends MaterialPageRoute<void> {
+  _Tela({required super.builder, super.settings});
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      ehComputador(context) ? child : super.buildTransitions(context, animation, secondaryAnimation, child);
 }

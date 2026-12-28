@@ -54,6 +54,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   }
 
   Future<void> _carregarOrdens() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregandoOrdens = true;
     });
@@ -75,6 +76,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   }
 
   Future<void> _carregarClientes() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregandoClientes = true;
     });

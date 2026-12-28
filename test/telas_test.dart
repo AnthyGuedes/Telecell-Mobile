@@ -700,6 +700,58 @@ void main() {
     });
   });
 
+  group('computador', () {
+    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    /// Abre o app do tamanho de um notebook.
+    Future<NavigatorState> abrirNoNotebook(WidgetTester tester) async {
+      final navegador = await abrirApp(tester);
+      tester.view.physicalSize = const Size(1366, 768);
+      await tester.pumpAndSettle();
+      return navegador;
+    }
+
+    testWidgets('o painel cabe na tela e o menu leva a tudo', (tester) async {
+      await gravar('OS', centavos: 0);
+      final id = await gravar('Orçamento', modelo: 'Modelo Y');
+      await abrirNoNotebook(tester);
+      for (final texto in ['Total Geral', 'Pendentes', 'Em Manutenção', 'Aguardando Retirada',
+          'Concluídos', 'Últimas Ordens', '#$id  Modelo Y - Azul (64GB)']) {
+        final onde = tester.getRect(find.text(texto).first);
+        expect(onde.bottom, lessThan(768), reason: texto);
+        expect(onde.left, greaterThan(216), reason: texto);
+      }
+      expect(find.text('Ações Rápidas'), findsNothing);
+      expect(find.text('Equipe e Cópia'), findsNothing); // só o dono
+
+      await tocar(tester, find.text('Clientes'));
+      expect(find.text('Cliente Teste'), findsOneWidget);
+      await tocar(tester, find.text('Estoque'));
+      expect(find.text('Inteligência de Estoque'), findsOneWidget);
+      await tocar(tester, find.text('Painel'));
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+      await tocar(tester, find.byTooltip('Meu perfil'));
+      await tocar(tester, find.text('Sair deste aparelho'));
+      expect(find.text('Entrar'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('janela estreita usa o visual do celular', (tester) async {
+      await abrirNoNotebook(tester);
+      tester.view.physicalSize = const Size(700, 768);
+      await tester.pumpAndSettle();
+      expect(find.text('Ações Rápidas'), findsOneWidget);
+      expect(find.text('Novo Orçamento'), findsOneWidget);
+      expect(find.text('Estoque'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('tablet deitado continua com o visual de antes', (tester) async {
+      await abrirNoNotebook(tester);
+      expect(find.text('Ações Rápidas'), findsOneWidget);
+      expect(find.text('Últimas Ordens'), findsNothing);
+      expect(find.text('Estoque'), findsNothing);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+  });
+
   group('entrada', () {
     testWidgets('acesso encerrado fecha as telas e pede para entrar', (tester) async {
       await gravar('OS', centavos: 0);

@@ -6,7 +6,8 @@ import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 import 'atualiza_sozinha.dart';
 import 'enderecos.dart';
-import 'senha_dialog.dart';
+import 'linha_da_ordem.dart';
+import 'moldura.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -56,6 +57,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
   }
 
   Future<void> _carregarDados() async {
+    if (!mounted) return; // O menu pode ter fechado esta tela
     setState(() {
       _carregando = true;
     });
@@ -91,32 +93,6 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
     }
   }
 
-  void _avisar(String texto) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
-  }
-
-  Future<void> _sair() async {
-    try {
-      await _loja.sair();
-    } on RegraException catch (e) {
-      _avisar(e.motivo);
-    }
-  }
-
-  Future<void> _trocarSenha() async {
-    final trocou = await showDialog<bool>(
-      context: context,
-      builder: (_) => SenhaDialog(
-        titulo: 'Trocar Minha Senha',
-        botao: 'Trocar',
-        pedirAtual: true,
-        aoSalvar: ({required nome, required atual, required nova}) => _loja.trocarSenha(atual, nova),
-      ),
-    );
-    if (trocou == true) _avisar('Senha trocada!');
-  }
-
   void _filtrarOrdens(String query) {
     if (query.isEmpty) {
       setState(() {
@@ -150,9 +126,12 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
     int aguardandoRetirada = _todasAsOrdens.where((o) => o.ordem.status == 'Aguardando Retirada').length;
     int concluido = _todasAsOrdens.where((o) => o.ordem.status == 'Concluído').length;
 
+    final computador = ehComputador(context);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
+      // No computador, o menu ao lado já traz o nome e o perfil
+      appBar: computador ? null : AppBar(
         title: const Row(
           children: [
             Icon(Icons.phonelink_setup, size: 28),
@@ -166,20 +145,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
         elevation: 0,
         backgroundColor: const Color(0xFF1565C0),
         actions: [
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Meu perfil',
-            icon: const Icon(Icons.account_circle, color: Colors.white),
-            onSelected: (acao) => acao(),
-            itemBuilder: (_) => [
-              if (_loja.perfil?.dono ?? false)
-                PopupMenuItem(
-                  value: _abrirEquipe,
-                  child: const Text('Equipe e cópia de segurança'),
-                ),
-              PopupMenuItem(value: _trocarSenha, child: const Text('Trocar minha senha')),
-              PopupMenuItem(value: _sair, child: const Text('Sair deste aparelho')),
-            ],
-          ),
+          MenuDoPerfil(abrirEquipe: (_loja.perfil?.dono ?? false) ? _abrirEquipe : null),
         ],
       ),
       body: _carregando 
@@ -225,21 +191,22 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  _buildMetricsGrid(total, pendente, emManutencao, aguardandoRetirada, concluido),
+                                  _buildMetricsGrid(computador, total, pendente, emManutencao, aguardandoRetirada, concluido),
                                   
                                   const SizedBox(height: 24),
                                   
                                   // Seção de Atalhos / Quick Actions
-                                  const Text(
-                                    'Ações Rápidas',
-                                    style: TextStyle(
+                                  // No computador os atalhos ficam no menu, e aqui as últimas OS
+                                  Text(
+                                    computador ? 'Últimas Ordens' : 'Ações Rápidas',
+                                    style: const TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF2C3E50),
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  _buildQuickActionsGrid(),
+                                  computador ? _buildUltimasOrdens() : _buildQuickActionsGrid(),
                                   
                                 ],
                               ),
@@ -327,14 +294,35 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
     );
   }
 
-  Widget _buildMetricsGrid(int total, int pendente, int emManutencao, int aguardandoRetirada, int concluido) {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
+  // As mais novas primeiro
+  Widget _buildUltimasOrdens() {
+    if (_todasAsOrdens.isEmpty) {
+      return const Text('Nenhuma ordem ainda. Comece por "Nova OS", no menu ao lado.');
+    }
+    final ultimas = [..._todasAsOrdens]..sort((a, b) => b.ordem.id.compareTo(a.ordem.id));
+    return Column(
+      children: [
+        for (final item in ultimas.take(10)) LinhaDaOrdem(item: item, aoTocar: () => _abrirOrdem(item)),
+      ],
+    );
+  }
+
+  Future<void> _abrirOrdem(OrdemComCliente item) async {
+    await Navigator.pushNamed(context, Enderecos.os(item.ordem.id));
+    _carregarDados();
+  }
+
+  Widget _buildMetricsGrid(bool computador, int total, int pendente, int emManutencao, int aguardandoRetirada, int concluido) {
+    return GridView(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: computador ? 5 : 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.5,
+        mainAxisExtent: computador ? 96 : null,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.5,
       children: [
         _buildMetricCard(
           'Total Geral',
@@ -624,7 +612,9 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           itemCount: _ordensFiltradas.length,
           itemBuilder: (context, index) {
             final item = _ordensFiltradas[index];
-            return _buildResultCard(item);
+            return ehComputador(context)
+                ? LinhaDaOrdem(item: item, aoTocar: () => _abrirOrdem(item))
+                : _buildResultCard(item);
           },
         ),
       ],
@@ -663,10 +653,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () async {
-          await Navigator.pushNamed(context, Enderecos.os(item.ordem.id));
-          _carregarDados();
-        },
+        onTap: () => _abrirOrdem(item),
         child: Padding(
           padding: const EdgeInsets.all(14.0),
           child: Column(
