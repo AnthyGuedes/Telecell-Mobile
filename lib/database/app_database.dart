@@ -1,12 +1,9 @@
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-import 'dart:io';
 
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
+import 'conexao.dart';
 
 part 'app_database.g.dart';
 
@@ -116,7 +113,7 @@ class AppDatabase extends _$AppDatabase {
 
   factory AppDatabase() => _instance;
 
-  AppDatabase._internal() : super(_abrirConexao());
+  AppDatabase._internal() : super(abrirConexao());
 
   /// Abre o banco em outra conexão, como um banco em memória nos testes.
   AppDatabase.comConexao(super.conexao);
@@ -633,15 +630,3 @@ SaldoOrdem calcularSaldo(OrdemDeServico ordem, List<Pagamento> pagamentos) =>
       totalCentavos: ordem.valorCentavos ?? 0,
       pagoCentavos: pagamentos.fold(0, (soma, p) => soma + p.valorCentavos),
     );
-
-// =============================================================================
-// CONEXÃO COM O BANCO
-// =============================================================================
-LazyDatabase _abrirConexao() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    // O gestor_os.db era o banco do protótipo: não é lido nem apagado.
-    final path = p.join(dir.path, 'telecell.db');
-    return NativeDatabase(File(path));
-  });
-}
