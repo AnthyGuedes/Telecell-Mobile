@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'database/app_database.dart';
+import 'database/conexao.dart';
 import 'screens/dashboard_page.dart';
 import 'screens/lista_ordens_page.dart';
 import 'screens/cadastro_os_page.dart';
@@ -9,6 +11,7 @@ import 'screens/analista_ia_page.dart';
 import 'screens/configuracoes_ia_page.dart';
 
 void main() {
+  AppDatabase.atual = AppDatabase.comConexao(abrirConexao());
   runApp(const GestorOsApp());
 }
 

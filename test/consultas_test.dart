@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aoo_clientes/ai/core/catalogo_consultas.dart';
+import 'package:aoo_clientes/ai/core/sql_guard.dart';
 import 'package:aoo_clientes/ai/core/telecell_schema.dart';
 import 'package:aoo_clientes/ai/data/read_only_query_runner.dart';
 import 'package:aoo_clientes/database/app_database.dart';
@@ -185,7 +186,14 @@ void main() {
     }
 
     final real = await colunas(db);
-    expect(real.keys, containsAll(['clientes', 'aparelhos', 'ordens_servico', 'aprovacoes', 'pagamentos']));
-    expect(await colunas(descrito), real);
+    final paraIa = await colunas(descrito);
+    expect(paraIa.keys, containsAll(['clientes', 'aparelhos', 'ordens_servico', 'aprovacoes', 'pagamentos']));
+
+    // Perfis, acessos e registros ficam fora da IA: ela nem sabe que existem.
+    expect(real.keys.toSet().difference(paraIa.keys.toSet()), {'perfis', 'acessos', 'registros'});
+    expect(paraIa, {for (final tabela in paraIa.keys) tabela: real[tabela]});
+    for (final tabela in ['perfis', 'acessos', 'registros']) {
+      expect(() => SqlGuard.sanitizar('SELECT * FROM $tabela'), throwsA(isA<SqlGuardException>()));
+    }
   });
 }

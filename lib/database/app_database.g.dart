@@ -2403,6 +2403,1114 @@ class PagamentosCompanion extends UpdateCompanion<Pagamento> {
   }
 }
 
+class $PerfisTable extends Perfis with TableInfo<$PerfisTable, Perfil> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PerfisTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nomeMeta = const VerificationMeta('nome');
+  @override
+  late final GeneratedColumn<String> nome = GeneratedColumn<String>(
+    'nome',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _chaveMeta = const VerificationMeta('chave');
+  @override
+  late final GeneratedColumn<String> chave = GeneratedColumn<String>(
+    'chave',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _donoMeta = const VerificationMeta('dono');
+  @override
+  late final GeneratedColumn<bool> dono = GeneratedColumn<bool>(
+    'dono',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dono" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _ativoMeta = const VerificationMeta('ativo');
+  @override
+  late final GeneratedColumn<bool> ativo = GeneratedColumn<bool>(
+    'ativo',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ativo" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _senhaResumoMeta = const VerificationMeta(
+    'senhaResumo',
+  );
+  @override
+  late final GeneratedColumn<String> senhaResumo = GeneratedColumn<String>(
+    'senha_resumo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    nome,
+    chave,
+    dono,
+    ativo,
+    senhaResumo,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'perfis';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Perfil> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('nome')) {
+      context.handle(
+        _nomeMeta,
+        nome.isAcceptableOrUnknown(data['nome']!, _nomeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nomeMeta);
+    }
+    if (data.containsKey('chave')) {
+      context.handle(
+        _chaveMeta,
+        chave.isAcceptableOrUnknown(data['chave']!, _chaveMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chaveMeta);
+    }
+    if (data.containsKey('dono')) {
+      context.handle(
+        _donoMeta,
+        dono.isAcceptableOrUnknown(data['dono']!, _donoMeta),
+      );
+    }
+    if (data.containsKey('ativo')) {
+      context.handle(
+        _ativoMeta,
+        ativo.isAcceptableOrUnknown(data['ativo']!, _ativoMeta),
+      );
+    }
+    if (data.containsKey('senha_resumo')) {
+      context.handle(
+        _senhaResumoMeta,
+        senhaResumo.isAcceptableOrUnknown(
+          data['senha_resumo']!,
+          _senhaResumoMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_senhaResumoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Perfil map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Perfil(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      nome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nome'],
+      )!,
+      chave: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chave'],
+      )!,
+      dono: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dono'],
+      )!,
+      ativo: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ativo'],
+      )!,
+      senhaResumo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}senha_resumo'],
+      )!,
+    );
+  }
+
+  @override
+  $PerfisTable createAlias(String alias) {
+    return $PerfisTable(attachedDatabase, alias);
+  }
+}
+
+class Perfil extends DataClass implements Insertable<Perfil> {
+  final int id;
+  final String nome;
+  final String chave;
+  final bool dono;
+  final bool ativo;
+  final String senhaResumo;
+  const Perfil({
+    required this.id,
+    required this.nome,
+    required this.chave,
+    required this.dono,
+    required this.ativo,
+    required this.senhaResumo,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['nome'] = Variable<String>(nome);
+    map['chave'] = Variable<String>(chave);
+    map['dono'] = Variable<bool>(dono);
+    map['ativo'] = Variable<bool>(ativo);
+    map['senha_resumo'] = Variable<String>(senhaResumo);
+    return map;
+  }
+
+  PerfisCompanion toCompanion(bool nullToAbsent) {
+    return PerfisCompanion(
+      id: Value(id),
+      nome: Value(nome),
+      chave: Value(chave),
+      dono: Value(dono),
+      ativo: Value(ativo),
+      senhaResumo: Value(senhaResumo),
+    );
+  }
+
+  factory Perfil.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Perfil(
+      id: serializer.fromJson<int>(json['id']),
+      nome: serializer.fromJson<String>(json['nome']),
+      chave: serializer.fromJson<String>(json['chave']),
+      dono: serializer.fromJson<bool>(json['dono']),
+      ativo: serializer.fromJson<bool>(json['ativo']),
+      senhaResumo: serializer.fromJson<String>(json['senhaResumo']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'nome': serializer.toJson<String>(nome),
+      'chave': serializer.toJson<String>(chave),
+      'dono': serializer.toJson<bool>(dono),
+      'ativo': serializer.toJson<bool>(ativo),
+      'senhaResumo': serializer.toJson<String>(senhaResumo),
+    };
+  }
+
+  Perfil copyWith({
+    int? id,
+    String? nome,
+    String? chave,
+    bool? dono,
+    bool? ativo,
+    String? senhaResumo,
+  }) => Perfil(
+    id: id ?? this.id,
+    nome: nome ?? this.nome,
+    chave: chave ?? this.chave,
+    dono: dono ?? this.dono,
+    ativo: ativo ?? this.ativo,
+    senhaResumo: senhaResumo ?? this.senhaResumo,
+  );
+  Perfil copyWithCompanion(PerfisCompanion data) {
+    return Perfil(
+      id: data.id.present ? data.id.value : this.id,
+      nome: data.nome.present ? data.nome.value : this.nome,
+      chave: data.chave.present ? data.chave.value : this.chave,
+      dono: data.dono.present ? data.dono.value : this.dono,
+      ativo: data.ativo.present ? data.ativo.value : this.ativo,
+      senhaResumo: data.senhaResumo.present
+          ? data.senhaResumo.value
+          : this.senhaResumo,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Perfil(')
+          ..write('id: $id, ')
+          ..write('nome: $nome, ')
+          ..write('chave: $chave, ')
+          ..write('dono: $dono, ')
+          ..write('ativo: $ativo, ')
+          ..write('senhaResumo: $senhaResumo')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, nome, chave, dono, ativo, senhaResumo);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Perfil &&
+          other.id == this.id &&
+          other.nome == this.nome &&
+          other.chave == this.chave &&
+          other.dono == this.dono &&
+          other.ativo == this.ativo &&
+          other.senhaResumo == this.senhaResumo);
+}
+
+class PerfisCompanion extends UpdateCompanion<Perfil> {
+  final Value<int> id;
+  final Value<String> nome;
+  final Value<String> chave;
+  final Value<bool> dono;
+  final Value<bool> ativo;
+  final Value<String> senhaResumo;
+  const PerfisCompanion({
+    this.id = const Value.absent(),
+    this.nome = const Value.absent(),
+    this.chave = const Value.absent(),
+    this.dono = const Value.absent(),
+    this.ativo = const Value.absent(),
+    this.senhaResumo = const Value.absent(),
+  });
+  PerfisCompanion.insert({
+    this.id = const Value.absent(),
+    required String nome,
+    required String chave,
+    this.dono = const Value.absent(),
+    this.ativo = const Value.absent(),
+    required String senhaResumo,
+  }) : nome = Value(nome),
+       chave = Value(chave),
+       senhaResumo = Value(senhaResumo);
+  static Insertable<Perfil> custom({
+    Expression<int>? id,
+    Expression<String>? nome,
+    Expression<String>? chave,
+    Expression<bool>? dono,
+    Expression<bool>? ativo,
+    Expression<String>? senhaResumo,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (nome != null) 'nome': nome,
+      if (chave != null) 'chave': chave,
+      if (dono != null) 'dono': dono,
+      if (ativo != null) 'ativo': ativo,
+      if (senhaResumo != null) 'senha_resumo': senhaResumo,
+    });
+  }
+
+  PerfisCompanion copyWith({
+    Value<int>? id,
+    Value<String>? nome,
+    Value<String>? chave,
+    Value<bool>? dono,
+    Value<bool>? ativo,
+    Value<String>? senhaResumo,
+  }) {
+    return PerfisCompanion(
+      id: id ?? this.id,
+      nome: nome ?? this.nome,
+      chave: chave ?? this.chave,
+      dono: dono ?? this.dono,
+      ativo: ativo ?? this.ativo,
+      senhaResumo: senhaResumo ?? this.senhaResumo,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (nome.present) {
+      map['nome'] = Variable<String>(nome.value);
+    }
+    if (chave.present) {
+      map['chave'] = Variable<String>(chave.value);
+    }
+    if (dono.present) {
+      map['dono'] = Variable<bool>(dono.value);
+    }
+    if (ativo.present) {
+      map['ativo'] = Variable<bool>(ativo.value);
+    }
+    if (senhaResumo.present) {
+      map['senha_resumo'] = Variable<String>(senhaResumo.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PerfisCompanion(')
+          ..write('id: $id, ')
+          ..write('nome: $nome, ')
+          ..write('chave: $chave, ')
+          ..write('dono: $dono, ')
+          ..write('ativo: $ativo, ')
+          ..write('senhaResumo: $senhaResumo')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AcessosTable extends Acessos with TableInfo<$AcessosTable, Acesso> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AcessosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _perfilIdMeta = const VerificationMeta(
+    'perfilId',
+  );
+  @override
+  late final GeneratedColumn<int> perfilId = GeneratedColumn<int>(
+    'perfil_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES perfis (id)',
+    ),
+  );
+  static const VerificationMeta _bilheteResumoMeta = const VerificationMeta(
+    'bilheteResumo',
+  );
+  @override
+  late final GeneratedColumn<String> bilheteResumo = GeneratedColumn<String>(
+    'bilhete_resumo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _aparelhoMeta = const VerificationMeta(
+    'aparelho',
+  );
+  @override
+  late final GeneratedColumn<String> aparelho = GeneratedColumn<String>(
+    'aparelho',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _desdeMeta = const VerificationMeta('desde');
+  @override
+  late final GeneratedColumn<DateTime> desde = GeneratedColumn<DateTime>(
+    'desde',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    perfilId,
+    bilheteResumo,
+    aparelho,
+    desde,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'acessos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Acesso> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('perfil_id')) {
+      context.handle(
+        _perfilIdMeta,
+        perfilId.isAcceptableOrUnknown(data['perfil_id']!, _perfilIdMeta),
+      );
+    }
+    if (data.containsKey('bilhete_resumo')) {
+      context.handle(
+        _bilheteResumoMeta,
+        bilheteResumo.isAcceptableOrUnknown(
+          data['bilhete_resumo']!,
+          _bilheteResumoMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_bilheteResumoMeta);
+    }
+    if (data.containsKey('aparelho')) {
+      context.handle(
+        _aparelhoMeta,
+        aparelho.isAcceptableOrUnknown(data['aparelho']!, _aparelhoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_aparelhoMeta);
+    }
+    if (data.containsKey('desde')) {
+      context.handle(
+        _desdeMeta,
+        desde.isAcceptableOrUnknown(data['desde']!, _desdeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_desdeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {perfilId};
+  @override
+  Acesso map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Acesso(
+      perfilId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}perfil_id'],
+      )!,
+      bilheteResumo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bilhete_resumo'],
+      )!,
+      aparelho: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}aparelho'],
+      )!,
+      desde: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}desde'],
+      )!,
+    );
+  }
+
+  @override
+  $AcessosTable createAlias(String alias) {
+    return $AcessosTable(attachedDatabase, alias);
+  }
+}
+
+class Acesso extends DataClass implements Insertable<Acesso> {
+  final int perfilId;
+  final String bilheteResumo;
+  final String aparelho;
+  final DateTime desde;
+  const Acesso({
+    required this.perfilId,
+    required this.bilheteResumo,
+    required this.aparelho,
+    required this.desde,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['perfil_id'] = Variable<int>(perfilId);
+    map['bilhete_resumo'] = Variable<String>(bilheteResumo);
+    map['aparelho'] = Variable<String>(aparelho);
+    map['desde'] = Variable<DateTime>(desde);
+    return map;
+  }
+
+  AcessosCompanion toCompanion(bool nullToAbsent) {
+    return AcessosCompanion(
+      perfilId: Value(perfilId),
+      bilheteResumo: Value(bilheteResumo),
+      aparelho: Value(aparelho),
+      desde: Value(desde),
+    );
+  }
+
+  factory Acesso.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Acesso(
+      perfilId: serializer.fromJson<int>(json['perfilId']),
+      bilheteResumo: serializer.fromJson<String>(json['bilheteResumo']),
+      aparelho: serializer.fromJson<String>(json['aparelho']),
+      desde: serializer.fromJson<DateTime>(json['desde']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'perfilId': serializer.toJson<int>(perfilId),
+      'bilheteResumo': serializer.toJson<String>(bilheteResumo),
+      'aparelho': serializer.toJson<String>(aparelho),
+      'desde': serializer.toJson<DateTime>(desde),
+    };
+  }
+
+  Acesso copyWith({
+    int? perfilId,
+    String? bilheteResumo,
+    String? aparelho,
+    DateTime? desde,
+  }) => Acesso(
+    perfilId: perfilId ?? this.perfilId,
+    bilheteResumo: bilheteResumo ?? this.bilheteResumo,
+    aparelho: aparelho ?? this.aparelho,
+    desde: desde ?? this.desde,
+  );
+  Acesso copyWithCompanion(AcessosCompanion data) {
+    return Acesso(
+      perfilId: data.perfilId.present ? data.perfilId.value : this.perfilId,
+      bilheteResumo: data.bilheteResumo.present
+          ? data.bilheteResumo.value
+          : this.bilheteResumo,
+      aparelho: data.aparelho.present ? data.aparelho.value : this.aparelho,
+      desde: data.desde.present ? data.desde.value : this.desde,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Acesso(')
+          ..write('perfilId: $perfilId, ')
+          ..write('bilheteResumo: $bilheteResumo, ')
+          ..write('aparelho: $aparelho, ')
+          ..write('desde: $desde')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(perfilId, bilheteResumo, aparelho, desde);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Acesso &&
+          other.perfilId == this.perfilId &&
+          other.bilheteResumo == this.bilheteResumo &&
+          other.aparelho == this.aparelho &&
+          other.desde == this.desde);
+}
+
+class AcessosCompanion extends UpdateCompanion<Acesso> {
+  final Value<int> perfilId;
+  final Value<String> bilheteResumo;
+  final Value<String> aparelho;
+  final Value<DateTime> desde;
+  const AcessosCompanion({
+    this.perfilId = const Value.absent(),
+    this.bilheteResumo = const Value.absent(),
+    this.aparelho = const Value.absent(),
+    this.desde = const Value.absent(),
+  });
+  AcessosCompanion.insert({
+    this.perfilId = const Value.absent(),
+    required String bilheteResumo,
+    required String aparelho,
+    required DateTime desde,
+  }) : bilheteResumo = Value(bilheteResumo),
+       aparelho = Value(aparelho),
+       desde = Value(desde);
+  static Insertable<Acesso> custom({
+    Expression<int>? perfilId,
+    Expression<String>? bilheteResumo,
+    Expression<String>? aparelho,
+    Expression<DateTime>? desde,
+  }) {
+    return RawValuesInsertable({
+      if (perfilId != null) 'perfil_id': perfilId,
+      if (bilheteResumo != null) 'bilhete_resumo': bilheteResumo,
+      if (aparelho != null) 'aparelho': aparelho,
+      if (desde != null) 'desde': desde,
+    });
+  }
+
+  AcessosCompanion copyWith({
+    Value<int>? perfilId,
+    Value<String>? bilheteResumo,
+    Value<String>? aparelho,
+    Value<DateTime>? desde,
+  }) {
+    return AcessosCompanion(
+      perfilId: perfilId ?? this.perfilId,
+      bilheteResumo: bilheteResumo ?? this.bilheteResumo,
+      aparelho: aparelho ?? this.aparelho,
+      desde: desde ?? this.desde,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (perfilId.present) {
+      map['perfil_id'] = Variable<int>(perfilId.value);
+    }
+    if (bilheteResumo.present) {
+      map['bilhete_resumo'] = Variable<String>(bilheteResumo.value);
+    }
+    if (aparelho.present) {
+      map['aparelho'] = Variable<String>(aparelho.value);
+    }
+    if (desde.present) {
+      map['desde'] = Variable<DateTime>(desde.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AcessosCompanion(')
+          ..write('perfilId: $perfilId, ')
+          ..write('bilheteResumo: $bilheteResumo, ')
+          ..write('aparelho: $aparelho, ')
+          ..write('desde: $desde')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RegistrosTable extends Registros
+    with TableInfo<$RegistrosTable, Registro> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RegistrosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _ordemIdMeta = const VerificationMeta(
+    'ordemId',
+  );
+  @override
+  late final GeneratedColumn<int> ordemId = GeneratedColumn<int>(
+    'ordem_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _perfilIdMeta = const VerificationMeta(
+    'perfilId',
+  );
+  @override
+  late final GeneratedColumn<int> perfilId = GeneratedColumn<int>(
+    'perfil_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES perfis (id)',
+    ),
+  );
+  static const VerificationMeta _acaoMeta = const VerificationMeta('acao');
+  @override
+  late final GeneratedColumn<String> acao = GeneratedColumn<String>(
+    'acao',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _soDonoMeta = const VerificationMeta('soDono');
+  @override
+  late final GeneratedColumn<bool> soDono = GeneratedColumn<bool>(
+    'so_dono',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("so_dono" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _quandoMeta = const VerificationMeta('quando');
+  @override
+  late final GeneratedColumn<DateTime> quando = GeneratedColumn<DateTime>(
+    'quando',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ordemId,
+    perfilId,
+    acao,
+    soDono,
+    quando,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'registros';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Registro> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('ordem_id')) {
+      context.handle(
+        _ordemIdMeta,
+        ordemId.isAcceptableOrUnknown(data['ordem_id']!, _ordemIdMeta),
+      );
+    }
+    if (data.containsKey('perfil_id')) {
+      context.handle(
+        _perfilIdMeta,
+        perfilId.isAcceptableOrUnknown(data['perfil_id']!, _perfilIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_perfilIdMeta);
+    }
+    if (data.containsKey('acao')) {
+      context.handle(
+        _acaoMeta,
+        acao.isAcceptableOrUnknown(data['acao']!, _acaoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_acaoMeta);
+    }
+    if (data.containsKey('so_dono')) {
+      context.handle(
+        _soDonoMeta,
+        soDono.isAcceptableOrUnknown(data['so_dono']!, _soDonoMeta),
+      );
+    }
+    if (data.containsKey('quando')) {
+      context.handle(
+        _quandoMeta,
+        quando.isAcceptableOrUnknown(data['quando']!, _quandoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quandoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Registro map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Registro(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      ordemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ordem_id'],
+      ),
+      perfilId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}perfil_id'],
+      )!,
+      acao: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}acao'],
+      )!,
+      soDono: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}so_dono'],
+      )!,
+      quando: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}quando'],
+      )!,
+    );
+  }
+
+  @override
+  $RegistrosTable createAlias(String alias) {
+    return $RegistrosTable(attachedDatabase, alias);
+  }
+}
+
+class Registro extends DataClass implements Insertable<Registro> {
+  final int id;
+  final int? ordemId;
+  final int perfilId;
+  final String acao;
+  final bool soDono;
+  final DateTime quando;
+  const Registro({
+    required this.id,
+    this.ordemId,
+    required this.perfilId,
+    required this.acao,
+    required this.soDono,
+    required this.quando,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || ordemId != null) {
+      map['ordem_id'] = Variable<int>(ordemId);
+    }
+    map['perfil_id'] = Variable<int>(perfilId);
+    map['acao'] = Variable<String>(acao);
+    map['so_dono'] = Variable<bool>(soDono);
+    map['quando'] = Variable<DateTime>(quando);
+    return map;
+  }
+
+  RegistrosCompanion toCompanion(bool nullToAbsent) {
+    return RegistrosCompanion(
+      id: Value(id),
+      ordemId: ordemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ordemId),
+      perfilId: Value(perfilId),
+      acao: Value(acao),
+      soDono: Value(soDono),
+      quando: Value(quando),
+    );
+  }
+
+  factory Registro.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Registro(
+      id: serializer.fromJson<int>(json['id']),
+      ordemId: serializer.fromJson<int?>(json['ordemId']),
+      perfilId: serializer.fromJson<int>(json['perfilId']),
+      acao: serializer.fromJson<String>(json['acao']),
+      soDono: serializer.fromJson<bool>(json['soDono']),
+      quando: serializer.fromJson<DateTime>(json['quando']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'ordemId': serializer.toJson<int?>(ordemId),
+      'perfilId': serializer.toJson<int>(perfilId),
+      'acao': serializer.toJson<String>(acao),
+      'soDono': serializer.toJson<bool>(soDono),
+      'quando': serializer.toJson<DateTime>(quando),
+    };
+  }
+
+  Registro copyWith({
+    int? id,
+    Value<int?> ordemId = const Value.absent(),
+    int? perfilId,
+    String? acao,
+    bool? soDono,
+    DateTime? quando,
+  }) => Registro(
+    id: id ?? this.id,
+    ordemId: ordemId.present ? ordemId.value : this.ordemId,
+    perfilId: perfilId ?? this.perfilId,
+    acao: acao ?? this.acao,
+    soDono: soDono ?? this.soDono,
+    quando: quando ?? this.quando,
+  );
+  Registro copyWithCompanion(RegistrosCompanion data) {
+    return Registro(
+      id: data.id.present ? data.id.value : this.id,
+      ordemId: data.ordemId.present ? data.ordemId.value : this.ordemId,
+      perfilId: data.perfilId.present ? data.perfilId.value : this.perfilId,
+      acao: data.acao.present ? data.acao.value : this.acao,
+      soDono: data.soDono.present ? data.soDono.value : this.soDono,
+      quando: data.quando.present ? data.quando.value : this.quando,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Registro(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('perfilId: $perfilId, ')
+          ..write('acao: $acao, ')
+          ..write('soDono: $soDono, ')
+          ..write('quando: $quando')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, ordemId, perfilId, acao, soDono, quando);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Registro &&
+          other.id == this.id &&
+          other.ordemId == this.ordemId &&
+          other.perfilId == this.perfilId &&
+          other.acao == this.acao &&
+          other.soDono == this.soDono &&
+          other.quando == this.quando);
+}
+
+class RegistrosCompanion extends UpdateCompanion<Registro> {
+  final Value<int> id;
+  final Value<int?> ordemId;
+  final Value<int> perfilId;
+  final Value<String> acao;
+  final Value<bool> soDono;
+  final Value<DateTime> quando;
+  const RegistrosCompanion({
+    this.id = const Value.absent(),
+    this.ordemId = const Value.absent(),
+    this.perfilId = const Value.absent(),
+    this.acao = const Value.absent(),
+    this.soDono = const Value.absent(),
+    this.quando = const Value.absent(),
+  });
+  RegistrosCompanion.insert({
+    this.id = const Value.absent(),
+    this.ordemId = const Value.absent(),
+    required int perfilId,
+    required String acao,
+    this.soDono = const Value.absent(),
+    required DateTime quando,
+  }) : perfilId = Value(perfilId),
+       acao = Value(acao),
+       quando = Value(quando);
+  static Insertable<Registro> custom({
+    Expression<int>? id,
+    Expression<int>? ordemId,
+    Expression<int>? perfilId,
+    Expression<String>? acao,
+    Expression<bool>? soDono,
+    Expression<DateTime>? quando,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ordemId != null) 'ordem_id': ordemId,
+      if (perfilId != null) 'perfil_id': perfilId,
+      if (acao != null) 'acao': acao,
+      if (soDono != null) 'so_dono': soDono,
+      if (quando != null) 'quando': quando,
+    });
+  }
+
+  RegistrosCompanion copyWith({
+    Value<int>? id,
+    Value<int?>? ordemId,
+    Value<int>? perfilId,
+    Value<String>? acao,
+    Value<bool>? soDono,
+    Value<DateTime>? quando,
+  }) {
+    return RegistrosCompanion(
+      id: id ?? this.id,
+      ordemId: ordemId ?? this.ordemId,
+      perfilId: perfilId ?? this.perfilId,
+      acao: acao ?? this.acao,
+      soDono: soDono ?? this.soDono,
+      quando: quando ?? this.quando,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (ordemId.present) {
+      map['ordem_id'] = Variable<int>(ordemId.value);
+    }
+    if (perfilId.present) {
+      map['perfil_id'] = Variable<int>(perfilId.value);
+    }
+    if (acao.present) {
+      map['acao'] = Variable<String>(acao.value);
+    }
+    if (soDono.present) {
+      map['so_dono'] = Variable<bool>(soDono.value);
+    }
+    if (quando.present) {
+      map['quando'] = Variable<DateTime>(quando.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RegistrosCompanion(')
+          ..write('id: $id, ')
+          ..write('ordemId: $ordemId, ')
+          ..write('perfilId: $perfilId, ')
+          ..write('acao: $acao, ')
+          ..write('soDono: $soDono, ')
+          ..write('quando: $quando')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2411,6 +3519,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OrdensServicoTable ordensServico = $OrdensServicoTable(this);
   late final $AprovacoesTable aprovacoes = $AprovacoesTable(this);
   late final $PagamentosTable pagamentos = $PagamentosTable(this);
+  late final $PerfisTable perfis = $PerfisTable(this);
+  late final $AcessosTable acessos = $AcessosTable(this);
+  late final $RegistrosTable registros = $RegistrosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2421,6 +3532,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ordensServico,
     aprovacoes,
     pagamentos,
+    perfis,
+    acessos,
+    registros,
   ];
 }
 
@@ -4510,6 +5624,1038 @@ typedef $$PagamentosTableProcessedTableManager =
       Pagamento,
       PrefetchHooks Function({bool ordemId})
     >;
+typedef $$PerfisTableCreateCompanionBuilder =
+    PerfisCompanion Function({
+      Value<int> id,
+      required String nome,
+      required String chave,
+      Value<bool> dono,
+      Value<bool> ativo,
+      required String senhaResumo,
+    });
+typedef $$PerfisTableUpdateCompanionBuilder =
+    PerfisCompanion Function({
+      Value<int> id,
+      Value<String> nome,
+      Value<String> chave,
+      Value<bool> dono,
+      Value<bool> ativo,
+      Value<String> senhaResumo,
+    });
+
+final class $$PerfisTableReferences
+    extends BaseReferences<_$AppDatabase, $PerfisTable, Perfil> {
+  $$PerfisTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AcessosTable, List<Acesso>> _acessosRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.acessos,
+    aliasName: $_aliasNameGenerator(db.perfis.id, db.acessos.perfilId),
+  );
+
+  $$AcessosTableProcessedTableManager get acessosRefs {
+    final manager = $$AcessosTableTableManager(
+      $_db,
+      $_db.acessos,
+    ).filter((f) => f.perfilId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_acessosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$RegistrosTable, List<Registro>>
+  _registrosRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.registros,
+    aliasName: $_aliasNameGenerator(db.perfis.id, db.registros.perfilId),
+  );
+
+  $$RegistrosTableProcessedTableManager get registrosRefs {
+    final manager = $$RegistrosTableTableManager(
+      $_db,
+      $_db.registros,
+    ).filter((f) => f.perfilId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_registrosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PerfisTableFilterComposer
+    extends Composer<_$AppDatabase, $PerfisTable> {
+  $$PerfisTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nome => $composableBuilder(
+    column: $table.nome,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chave => $composableBuilder(
+    column: $table.chave,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dono => $composableBuilder(
+    column: $table.dono,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get ativo => $composableBuilder(
+    column: $table.ativo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get senhaResumo => $composableBuilder(
+    column: $table.senhaResumo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> acessosRefs(
+    Expression<bool> Function($$AcessosTableFilterComposer f) f,
+  ) {
+    final $$AcessosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.acessos,
+      getReferencedColumn: (t) => t.perfilId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AcessosTableFilterComposer(
+            $db: $db,
+            $table: $db.acessos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> registrosRefs(
+    Expression<bool> Function($$RegistrosTableFilterComposer f) f,
+  ) {
+    final $$RegistrosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.registros,
+      getReferencedColumn: (t) => t.perfilId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RegistrosTableFilterComposer(
+            $db: $db,
+            $table: $db.registros,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PerfisTableOrderingComposer
+    extends Composer<_$AppDatabase, $PerfisTable> {
+  $$PerfisTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nome => $composableBuilder(
+    column: $table.nome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chave => $composableBuilder(
+    column: $table.chave,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dono => $composableBuilder(
+    column: $table.dono,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get ativo => $composableBuilder(
+    column: $table.ativo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get senhaResumo => $composableBuilder(
+    column: $table.senhaResumo,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PerfisTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PerfisTable> {
+  $$PerfisTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get nome =>
+      $composableBuilder(column: $table.nome, builder: (column) => column);
+
+  GeneratedColumn<String> get chave =>
+      $composableBuilder(column: $table.chave, builder: (column) => column);
+
+  GeneratedColumn<bool> get dono =>
+      $composableBuilder(column: $table.dono, builder: (column) => column);
+
+  GeneratedColumn<bool> get ativo =>
+      $composableBuilder(column: $table.ativo, builder: (column) => column);
+
+  GeneratedColumn<String> get senhaResumo => $composableBuilder(
+    column: $table.senhaResumo,
+    builder: (column) => column,
+  );
+
+  Expression<T> acessosRefs<T extends Object>(
+    Expression<T> Function($$AcessosTableAnnotationComposer a) f,
+  ) {
+    final $$AcessosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.acessos,
+      getReferencedColumn: (t) => t.perfilId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AcessosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.acessos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> registrosRefs<T extends Object>(
+    Expression<T> Function($$RegistrosTableAnnotationComposer a) f,
+  ) {
+    final $$RegistrosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.registros,
+      getReferencedColumn: (t) => t.perfilId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RegistrosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.registros,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PerfisTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PerfisTable,
+          Perfil,
+          $$PerfisTableFilterComposer,
+          $$PerfisTableOrderingComposer,
+          $$PerfisTableAnnotationComposer,
+          $$PerfisTableCreateCompanionBuilder,
+          $$PerfisTableUpdateCompanionBuilder,
+          (Perfil, $$PerfisTableReferences),
+          Perfil,
+          PrefetchHooks Function({bool acessosRefs, bool registrosRefs})
+        > {
+  $$PerfisTableTableManager(_$AppDatabase db, $PerfisTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PerfisTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PerfisTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PerfisTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> nome = const Value.absent(),
+                Value<String> chave = const Value.absent(),
+                Value<bool> dono = const Value.absent(),
+                Value<bool> ativo = const Value.absent(),
+                Value<String> senhaResumo = const Value.absent(),
+              }) => PerfisCompanion(
+                id: id,
+                nome: nome,
+                chave: chave,
+                dono: dono,
+                ativo: ativo,
+                senhaResumo: senhaResumo,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String nome,
+                required String chave,
+                Value<bool> dono = const Value.absent(),
+                Value<bool> ativo = const Value.absent(),
+                required String senhaResumo,
+              }) => PerfisCompanion.insert(
+                id: id,
+                nome: nome,
+                chave: chave,
+                dono: dono,
+                ativo: ativo,
+                senhaResumo: senhaResumo,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$PerfisTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({acessosRefs = false, registrosRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (acessosRefs) db.acessos,
+                    if (registrosRefs) db.registros,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (acessosRefs)
+                        await $_getPrefetchedData<Perfil, $PerfisTable, Acesso>(
+                          currentTable: table,
+                          referencedTable: $$PerfisTableReferences
+                              ._acessosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PerfisTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).acessosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.perfilId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (registrosRefs)
+                        await $_getPrefetchedData<
+                          Perfil,
+                          $PerfisTable,
+                          Registro
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PerfisTableReferences
+                              ._registrosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PerfisTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).registrosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.perfilId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$PerfisTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PerfisTable,
+      Perfil,
+      $$PerfisTableFilterComposer,
+      $$PerfisTableOrderingComposer,
+      $$PerfisTableAnnotationComposer,
+      $$PerfisTableCreateCompanionBuilder,
+      $$PerfisTableUpdateCompanionBuilder,
+      (Perfil, $$PerfisTableReferences),
+      Perfil,
+      PrefetchHooks Function({bool acessosRefs, bool registrosRefs})
+    >;
+typedef $$AcessosTableCreateCompanionBuilder =
+    AcessosCompanion Function({
+      Value<int> perfilId,
+      required String bilheteResumo,
+      required String aparelho,
+      required DateTime desde,
+    });
+typedef $$AcessosTableUpdateCompanionBuilder =
+    AcessosCompanion Function({
+      Value<int> perfilId,
+      Value<String> bilheteResumo,
+      Value<String> aparelho,
+      Value<DateTime> desde,
+    });
+
+final class $$AcessosTableReferences
+    extends BaseReferences<_$AppDatabase, $AcessosTable, Acesso> {
+  $$AcessosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PerfisTable _perfilIdTable(_$AppDatabase db) => db.perfis.createAlias(
+    $_aliasNameGenerator(db.acessos.perfilId, db.perfis.id),
+  );
+
+  $$PerfisTableProcessedTableManager get perfilId {
+    final $_column = $_itemColumn<int>('perfil_id')!;
+
+    final manager = $$PerfisTableTableManager(
+      $_db,
+      $_db.perfis,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_perfilIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AcessosTableFilterComposer
+    extends Composer<_$AppDatabase, $AcessosTable> {
+  $$AcessosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bilheteResumo => $composableBuilder(
+    column: $table.bilheteResumo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aparelho => $composableBuilder(
+    column: $table.aparelho,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get desde => $composableBuilder(
+    column: $table.desde,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PerfisTableFilterComposer get perfilId {
+    final $$PerfisTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableFilterComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcessosTableOrderingComposer
+    extends Composer<_$AppDatabase, $AcessosTable> {
+  $$AcessosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bilheteResumo => $composableBuilder(
+    column: $table.bilheteResumo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aparelho => $composableBuilder(
+    column: $table.aparelho,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get desde => $composableBuilder(
+    column: $table.desde,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PerfisTableOrderingComposer get perfilId {
+    final $$PerfisTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableOrderingComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcessosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AcessosTable> {
+  $$AcessosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bilheteResumo => $composableBuilder(
+    column: $table.bilheteResumo,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get aparelho =>
+      $composableBuilder(column: $table.aparelho, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get desde =>
+      $composableBuilder(column: $table.desde, builder: (column) => column);
+
+  $$PerfisTableAnnotationComposer get perfilId {
+    final $$PerfisTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableAnnotationComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcessosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AcessosTable,
+          Acesso,
+          $$AcessosTableFilterComposer,
+          $$AcessosTableOrderingComposer,
+          $$AcessosTableAnnotationComposer,
+          $$AcessosTableCreateCompanionBuilder,
+          $$AcessosTableUpdateCompanionBuilder,
+          (Acesso, $$AcessosTableReferences),
+          Acesso,
+          PrefetchHooks Function({bool perfilId})
+        > {
+  $$AcessosTableTableManager(_$AppDatabase db, $AcessosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AcessosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AcessosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AcessosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> perfilId = const Value.absent(),
+                Value<String> bilheteResumo = const Value.absent(),
+                Value<String> aparelho = const Value.absent(),
+                Value<DateTime> desde = const Value.absent(),
+              }) => AcessosCompanion(
+                perfilId: perfilId,
+                bilheteResumo: bilheteResumo,
+                aparelho: aparelho,
+                desde: desde,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> perfilId = const Value.absent(),
+                required String bilheteResumo,
+                required String aparelho,
+                required DateTime desde,
+              }) => AcessosCompanion.insert(
+                perfilId: perfilId,
+                bilheteResumo: bilheteResumo,
+                aparelho: aparelho,
+                desde: desde,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$AcessosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({perfilId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (perfilId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.perfilId,
+                                referencedTable: $$AcessosTableReferences
+                                    ._perfilIdTable(db),
+                                referencedColumn: $$AcessosTableReferences
+                                    ._perfilIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AcessosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AcessosTable,
+      Acesso,
+      $$AcessosTableFilterComposer,
+      $$AcessosTableOrderingComposer,
+      $$AcessosTableAnnotationComposer,
+      $$AcessosTableCreateCompanionBuilder,
+      $$AcessosTableUpdateCompanionBuilder,
+      (Acesso, $$AcessosTableReferences),
+      Acesso,
+      PrefetchHooks Function({bool perfilId})
+    >;
+typedef $$RegistrosTableCreateCompanionBuilder =
+    RegistrosCompanion Function({
+      Value<int> id,
+      Value<int?> ordemId,
+      required int perfilId,
+      required String acao,
+      Value<bool> soDono,
+      required DateTime quando,
+    });
+typedef $$RegistrosTableUpdateCompanionBuilder =
+    RegistrosCompanion Function({
+      Value<int> id,
+      Value<int?> ordemId,
+      Value<int> perfilId,
+      Value<String> acao,
+      Value<bool> soDono,
+      Value<DateTime> quando,
+    });
+
+final class $$RegistrosTableReferences
+    extends BaseReferences<_$AppDatabase, $RegistrosTable, Registro> {
+  $$RegistrosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PerfisTable _perfilIdTable(_$AppDatabase db) => db.perfis.createAlias(
+    $_aliasNameGenerator(db.registros.perfilId, db.perfis.id),
+  );
+
+  $$PerfisTableProcessedTableManager get perfilId {
+    final $_column = $_itemColumn<int>('perfil_id')!;
+
+    final manager = $$PerfisTableTableManager(
+      $_db,
+      $_db.perfis,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_perfilIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$RegistrosTableFilterComposer
+    extends Composer<_$AppDatabase, $RegistrosTable> {
+  $$RegistrosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ordemId => $composableBuilder(
+    column: $table.ordemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get acao => $composableBuilder(
+    column: $table.acao,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get soDono => $composableBuilder(
+    column: $table.soDono,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get quando => $composableBuilder(
+    column: $table.quando,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PerfisTableFilterComposer get perfilId {
+    final $$PerfisTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableFilterComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RegistrosTableOrderingComposer
+    extends Composer<_$AppDatabase, $RegistrosTable> {
+  $$RegistrosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ordemId => $composableBuilder(
+    column: $table.ordemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get acao => $composableBuilder(
+    column: $table.acao,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get soDono => $composableBuilder(
+    column: $table.soDono,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get quando => $composableBuilder(
+    column: $table.quando,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PerfisTableOrderingComposer get perfilId {
+    final $$PerfisTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableOrderingComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RegistrosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RegistrosTable> {
+  $$RegistrosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get ordemId =>
+      $composableBuilder(column: $table.ordemId, builder: (column) => column);
+
+  GeneratedColumn<String> get acao =>
+      $composableBuilder(column: $table.acao, builder: (column) => column);
+
+  GeneratedColumn<bool> get soDono =>
+      $composableBuilder(column: $table.soDono, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get quando =>
+      $composableBuilder(column: $table.quando, builder: (column) => column);
+
+  $$PerfisTableAnnotationComposer get perfilId {
+    final $$PerfisTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.perfilId,
+      referencedTable: $db.perfis,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PerfisTableAnnotationComposer(
+            $db: $db,
+            $table: $db.perfis,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RegistrosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RegistrosTable,
+          Registro,
+          $$RegistrosTableFilterComposer,
+          $$RegistrosTableOrderingComposer,
+          $$RegistrosTableAnnotationComposer,
+          $$RegistrosTableCreateCompanionBuilder,
+          $$RegistrosTableUpdateCompanionBuilder,
+          (Registro, $$RegistrosTableReferences),
+          Registro,
+          PrefetchHooks Function({bool perfilId})
+        > {
+  $$RegistrosTableTableManager(_$AppDatabase db, $RegistrosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RegistrosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RegistrosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RegistrosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> ordemId = const Value.absent(),
+                Value<int> perfilId = const Value.absent(),
+                Value<String> acao = const Value.absent(),
+                Value<bool> soDono = const Value.absent(),
+                Value<DateTime> quando = const Value.absent(),
+              }) => RegistrosCompanion(
+                id: id,
+                ordemId: ordemId,
+                perfilId: perfilId,
+                acao: acao,
+                soDono: soDono,
+                quando: quando,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> ordemId = const Value.absent(),
+                required int perfilId,
+                required String acao,
+                Value<bool> soDono = const Value.absent(),
+                required DateTime quando,
+              }) => RegistrosCompanion.insert(
+                id: id,
+                ordemId: ordemId,
+                perfilId: perfilId,
+                acao: acao,
+                soDono: soDono,
+                quando: quando,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$RegistrosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({perfilId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (perfilId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.perfilId,
+                                referencedTable: $$RegistrosTableReferences
+                                    ._perfilIdTable(db),
+                                referencedColumn: $$RegistrosTableReferences
+                                    ._perfilIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$RegistrosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RegistrosTable,
+      Registro,
+      $$RegistrosTableFilterComposer,
+      $$RegistrosTableOrderingComposer,
+      $$RegistrosTableAnnotationComposer,
+      $$RegistrosTableCreateCompanionBuilder,
+      $$RegistrosTableUpdateCompanionBuilder,
+      (Registro, $$RegistrosTableReferences),
+      Registro,
+      PrefetchHooks Function({bool perfilId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4524,4 +6670,10 @@ class $AppDatabaseManager {
       $$AprovacoesTableTableManager(_db, _db.aprovacoes);
   $$PagamentosTableTableManager get pagamentos =>
       $$PagamentosTableTableManager(_db, _db.pagamentos);
+  $$PerfisTableTableManager get perfis =>
+      $$PerfisTableTableManager(_db, _db.perfis);
+  $$AcessosTableTableManager get acessos =>
+      $$AcessosTableTableManager(_db, _db.acessos);
+  $$RegistrosTableTableManager get registros =>
+      $$RegistrosTableTableManager(_db, _db.registros);
 }

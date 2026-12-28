@@ -3,7 +3,6 @@ import 'package:drift/drift.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
-import 'conexao.dart';
 
 part 'app_database.g.dart';
 
@@ -105,20 +104,80 @@ class Pagamentos extends Table {
 }
 
 // =============================================================================
+// TABELA: Perfis — quem entra no sistema. Só o dono cria, e só existe um dono.
+// =============================================================================
+@DataClassName('Perfil')
+class Perfis extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nome => text()();
+
+  // O nome sem diferença de maiúscula e espaço, para não haver dois iguais
+  TextColumn get chave => text().unique()();
+
+  BoolColumn get dono => boolean().withDefault(const Constant(false))();
+  BoolColumn get ativo => boolean().withDefault(const Constant(true))();
+
+  // Só o resumo da senha: dele não dá para voltar à senha
+  TextColumn get senhaResumo => text()();
+}
+
+// =============================================================================
+// TABELA: Acessos — onde cada perfil está aberto. A chave é o perfil, então
+// ele nunca fica aberto em dois aparelhos.
+// =============================================================================
+class Acessos extends Table {
+  IntColumn get perfilId => integer().references(Perfis, #id)();
+  TextColumn get bilheteResumo => text().unique()();
+  TextColumn get aparelho => text()();
+  DateTimeColumn get desde => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {perfilId};
+}
+
+// =============================================================================
+// TABELA: Registros — quem fez cada coisa. Só recebe linhas novas.
+// =============================================================================
+class Registros extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  // Sem chave estrangeira: o registro continua depois que a OS é apagada.
+  // Vazio quando não é sobre uma OS
+  IntColumn get ordemId => integer().nullable()();
+
+  // Chave estrangeira -> Perfis.id
+  IntColumn get perfilId => integer().references(Perfis, #id)();
+
+  TextColumn get acao => text()();
+
+  // O que foi apagado aparece só para o dono
+  BoolColumn get soDono => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get quando => dateTime()();
+}
+
+// =============================================================================
 // CLASSE DO BANCO DE DADOS
 // =============================================================================
-@DriftDatabase(tables: [Clientes, Aparelhos, OrdensServico, Aprovacoes, Pagamentos])
+@DriftDatabase(tables: [
+  Clientes,
+  Aparelhos,
+  OrdensServico,
+  Aprovacoes,
+  Pagamentos,
+  Perfis,
+  Acessos,
+  Registros,
+])
 class AppDatabase extends _$AppDatabase {
-  static AppDatabase _instance = AppDatabase._internal();
+  static late AppDatabase _instance;
 
   factory AppDatabase() => _instance;
 
-  AppDatabase._internal() : super(abrirConexao());
-
-  /// Abre o banco em outra conexão, como um banco em memória nos testes.
+  /// Quem abre o arquivo é o programa: aqui não entra nada que só exista no
+  /// Flutter, para o servidor usar as mesmas tabelas e regras.
   AppDatabase.comConexao(super.conexao);
 
-  /// Faz as telas usarem outro banco. Só os testes precisam disto.
+  /// O banco que `AppDatabase()` devolve.
   static set atual(AppDatabase banco) => _instance = banco;
 
   @override
@@ -165,7 +224,18 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Atualiza os dados de um cliente existente.
-  Future<bool> atualizarCliente(Cliente cliente) => transaction(() async {
+  ///
+  /// [antes] é o cadastro que a pessoa estava vendo. Se ele mudou em outro
+  /// aparelho, nada é gravado.
+  Future<bool> atualizarCliente(Cliente cliente, {Cliente? antes}) =>
+      transaction(() async {
+        final atual = await (select(clientes)
+              ..where((t) => t.id.equals(cliente.id)))
+            .getSingleOrNull();
+        if (atual == null) {
+          throw const RegraException('Este cliente não está mais no cadastro.');
+        }
+        if (antes != null && atual != antes) throw CadastroMudou(atual);
         await _exigirCpfLivre(cliente.cpf, donoId: cliente.id);
         return update(clientes)
             .replace(cliente.copyWith(cpf: normalizarCpf(cliente.cpf)));
@@ -207,6 +277,8 @@ class AppDatabase extends _$AppDatabase {
     if (imei != null && ficha.imei == null) {
       await _exigirImeiLivre(ficha.clienteId, imei);
       await update(aparelhos).replace(ficha.copyWith(imei: Value(imei)));
+    } else if (imei != null && ficha.imei != imei) {
+      throw RegraException('Este aparelho já tem o IMEI ${ficha.imei}.');
     }
     return ficha.id;
   }
@@ -582,6 +654,17 @@ class AppDatabase extends _$AppDatabase {
       );
     }).toList();
   }
+}
+
+/// O cadastro do cliente mudou em outro aparelho enquanto a tela estava aberta.
+class CadastroMudou extends RegraException {
+  final Cliente atual;
+
+  CadastroMudou(this.atual)
+      : super('Este cadastro mudou em outro aparelho. Agora está assim: '
+            '${atual.nome}, telefone ${atual.telefone}, '
+            'CPF ${formatarCpf(atual.cpf)}. Para trocar pelo que você digitou, '
+            'salve de novo.');
 }
 
 class ModeloVolume {

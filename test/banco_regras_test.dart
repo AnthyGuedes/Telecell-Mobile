@@ -112,6 +112,25 @@ void main() {
       expect((await cadastro()).cpf, '11111111111');
       expect((await cadastro()).cpfFormatado, '111.111.111-11');
     });
+
+    test('quem está com o cadastro antigo não apaga a mudança do outro', () async {
+      final visto = (await db.listarClientes()).single;
+      await db.atualizarCliente(visto.copyWith(telefone: '55999990009'), antes: visto);
+
+      final meu = visto.copyWith(nome: 'Nome Certo');
+      await expectLater(
+        db.atualizarCliente(meu, antes: visto),
+        throwsA(isA<CadastroMudou>()
+            .having((e) => e.atual.telefone, 'atual', '55999990009')
+            .having((e) => e.motivo, 'motivo', contains('55999990009'))),
+      );
+      final atual = (await db.listarClientes()).single;
+      expect((atual.nome, atual.telefone), ('Cliente Teste', '55999990009'));
+      await db.atualizarCliente(meu, antes: atual);
+
+      await db.excluirCliente(cliente);
+      await expectLater(db.atualizarCliente(meu), barrado('não está mais no cadastro'));
+    });
   });
 
   group('aparelho', () {
@@ -140,7 +159,8 @@ void main() {
           );
 
       await deNovo('000000000000001');
-      await deNovo('000000000000002');
+      await deNovo('000000000000001');
+      await expectLater(deNovo('000000000000002'), barrado('já tem o IMEI 000000000000001'));
       final ficha = (await fichas()).single;
       expect(ficha.nome, 'Modelo X - Azul (128GB)');
       expect(ficha.imei, '000000000000001');
