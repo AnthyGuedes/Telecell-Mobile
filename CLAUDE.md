@@ -52,10 +52,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | IMEI, se preenchido, tem 15 números, e pode se repetir em outro cliente | O aparelho pode ter sido vendido |
 | 27/12/2026 | A Curva ABC conta por modelo, juntando cores e memórias | Cor e memória dividiam o mesmo modelo |
 | 27/12/2026 | Apagar a única OS de um aparelho apaga também a ficha dele | Não sobra ficha sem conserto |
-
-**Desvio a confirmar** (escolha do Claude na etapa 3, sem me perguntar)
-
-- CPF repetido: antes de abrir o cadastro que já existe, a tela mostra de quem ele é e pergunta. Motivo: um número errado cairia no cadastro de outra pessoa.
+| 27/12/2026 | CPF repetido: antes de abrir o cadastro que já existe, a tela mostra de quem ele é e pergunta | Um número errado cairia no cadastro de outra pessoa |
 
 ## 2. Modo TDAH
 
