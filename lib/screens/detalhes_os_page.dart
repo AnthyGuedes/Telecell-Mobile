@@ -5,11 +5,14 @@ import '../dados/loja.dart';
 import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
+import 'enderecos.dart';
 import 'pagamentos_card.dart';
 import 'registros_card.dart';
 
 class DetalhesOsPage extends StatefulWidget {
-  const DetalhesOsPage({super.key});
+  final int ordemId;
+
+  const DetalhesOsPage({super.key, required this.ordemId});
 
   @override
   State<DetalhesOsPage> createState() => _DetalhesOsPageState();
@@ -47,17 +50,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   final _propFormKey = GlobalKey<FormState>();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_item == null) {
-      final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is OrdemComCliente) {
-        _item = args;
-        _preencherCampos(args.ordem);
-        _abrir();
-        _sinal = Timer.periodic(const Duration(seconds: 20), (_) => _darSinal());
-      }
-    }
+  void initState() {
+    super.initState();
+    _abrir();
+    _sinal = Timer.periodic(const Duration(seconds: 20), (_) => _darSinal());
   }
 
   @override
@@ -84,9 +80,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   // Trava a OS para este aparelho e mostra os dados atuais. Se outra pessoa
   // está com ela, dá para ver, mas não para mudar.
   Future<void> _abrir({bool tomar = false}) async {
-    final id = _item!.ordem.id;
     try {
-      final resposta = await _loja.travar(id, tomar: tomar);
+      final resposta = await _loja.travar(widget.ordemId, tomar: tomar);
       if (!mounted) {
         if (resposta.travada != null) await _loja.soltarTrava(resposta.travada!);
         return;
@@ -108,9 +103,9 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     if (travada == null) return;
     try {
       if (await _loja.renovarTrava(travada) || !mounted || _travada != travada) return;
-      final antes = _item!.ordem;
+      final antes = _item?.ordem;
       await _abrir();
-      if (mounted && _item!.ordem != antes) {
+      if (mounted && antes != null && _item!.ordem != antes) {
         _mostrarSnackBar('Esta OS mudou em outro aparelho. Confira os dados antes de salvar.');
       }
     } on RegraException {
@@ -130,10 +125,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   }
 
   Future<void> _recarregarDados() async {
-    if (_item == null) return;
-
     try {
-      final id = _item!.ordem.id;
+      final id = widget.ordemId;
       final detalhes = await _loja.detalhesDaOrdem(id);
       if (!mounted) return;
       if (detalhes == null) {
@@ -145,7 +138,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       setState(() {
         // Registrar um pagamento não muda a OS, então não apaga o que o
         // técnico já digitou no formulário.
-        if (detalhes.ordem.ordem != _item!.ordem) _preencherCampos(detalhes.ordem.ordem);
+        if (detalhes.ordem.ordem != _item?.ordem) _preencherCampos(detalhes.ordem.ordem);
         _item = detalhes.ordem;
         _pagamentos = detalhes.pagamentos;
         _aprovacao = detalhes.aprovacao;
@@ -461,8 +454,14 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   @override
   Widget build(BuildContext context) {
     if (_item == null) {
-      return const Scaffold(
-        body: Center(child: Text('Nenhuma ordem de serviço foi carregada.')),
+      return Scaffold(
+        backgroundColor: const Color(0xFFF5F7FA),
+        appBar: AppBar(title: Text('OS #${widget.ordemId}')),
+        body: Center(
+          child: _carregando
+              ? const CircularProgressIndicator()
+              : OutlinedButton(onPressed: _abrir, child: const Text('Tentar de Novo')),
+        ),
       );
     }
 
@@ -933,7 +932,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         // A outra tela pode voltar a esta OS, então a trava não fica com as duas
         await _soltar();
         if (!mounted) return;
-        await Navigator.pushNamed(context, '/detalhes-os', arguments: outro);
+        await Navigator.pushNamed(context, Enderecos.os(ordem.id));
         if (mounted) await _abrir();
       },
     );

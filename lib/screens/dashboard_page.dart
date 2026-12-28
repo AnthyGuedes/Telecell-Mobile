@@ -5,6 +5,7 @@ import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 import 'atualiza_sozinha.dart';
+import 'enderecos.dart';
 import 'senha_dialog.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -50,7 +51,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
   }
 
   Future<void> _abrirEquipe() async {
-    await Navigator.pushNamed(context, '/perfis');
+    await Navigator.pushNamed(context, Enderecos.equipe);
     await _verCopias();
   }
 
@@ -341,10 +342,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.assessment,
           const [Color(0xFF2C3E50), Color(0xFF34495E)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Todos',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordens);
             _carregarDados();
           },
         ),
@@ -354,10 +352,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.pending_actions,
           const [Color(0xFFE67E22), Color(0xFFD35400)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Pendente',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Pendente'));
             _carregarDados();
           },
         ),
@@ -367,10 +362,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.build,
           const [Color(0xFF2980B9), Color(0xFF1F3A60)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Em Manutenção',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Em Manutenção'));
             _carregarDados();
           },
         ),
@@ -380,10 +372,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.hail,
           const [Color(0xFF8E44AD), Color(0xFF9B59B6)],
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Aguardando Retirada',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Aguardando Retirada'));
             _carregarDados();
           },
         ),
@@ -394,10 +383,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           const [Color(0xFF27AE60), Color(0xFF2ECC71)],
           isFullWidth: true,
           onTap: () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: {
-              'tabIndex': 0,
-              'statusFilter': 'Concluído',
-            });
+            await Navigator.pushNamed(context, Enderecos.ordensCom('Concluído'));
             _carregarDados();
           },
         ),
@@ -485,7 +471,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.add_circle_outline,
           const Color(0xFF1565C0),
           () async {
-            await Navigator.pushNamed(context, '/cadastro-os', arguments: 'OS');
+            await Navigator.pushNamed(context, Enderecos.novaOs);
             _carregarDados();
           },
         ),
@@ -495,7 +481,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.assignment_outlined,
           const Color(0xFF00897B),
           () async {
-            await Navigator.pushNamed(context, '/cadastro-os', arguments: 'Orçamento');
+            await Navigator.pushNamed(context, Enderecos.novoOrcamento);
             _carregarDados();
           },
         ),
@@ -505,7 +491,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.format_list_bulleted,
           const Color(0xFF37474F),
           () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: 0);
+            await Navigator.pushNamed(context, Enderecos.ordens);
             _carregarDados();
           },
         ),
@@ -515,7 +501,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.people_outline,
           const Color(0xFF5D4037),
           () async {
-            await Navigator.pushNamed(context, '/lista-ordens', arguments: 1);
+            await Navigator.pushNamed(context, Enderecos.clientes);
             _carregarDados();
           },
         ),
@@ -525,7 +511,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
           Icons.analytics_outlined,
           const Color(0xFFE67E22),
           () async {
-            await Navigator.pushNamed(context, '/inteligencia-estoque');
+            await Navigator.pushNamed(context, Enderecos.estoque);
             _carregarDados();
           },
         ),
@@ -678,11 +664,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () async {
-          await Navigator.pushNamed(
-            context, 
-            '/detalhes-os', 
-            arguments: item,
-          );
+          await Navigator.pushNamed(context, Enderecos.os(item.ordem.id));
           _carregarDados();
         },
         child: Padding(

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aoo_clientes/dados/loja.dart';
 import 'package:aoo_clientes/database/app_database.dart';
 import 'package:aoo_clientes/main.dart';
+import 'package:aoo_clientes/screens/enderecos.dart';
 import 'package:aoo_clientes/servidor/servidor.dart';
 
 import 'apoio.dart';
@@ -128,7 +129,7 @@ void main() {
   group('cadastro', () {
     testWidgets('o tipo escolhido não volta sozinho', (tester) async {
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      navegador.pushNamed(Enderecos.novaOs);
       await tester.pumpAndSettle();
       expect(find.text('Abertura de OS'), findsOneWidget);
 
@@ -143,7 +144,7 @@ void main() {
     /// Preenche uma OS direta e toca em salvar.
     Future<void> salvarOs(WidgetTester tester, {required String valor}) async {
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      navegador.pushNamed(Enderecos.novaOs);
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Selecionar Cliente...'));
       await tocar(tester, find.text('Cliente Teste'));
@@ -167,7 +168,7 @@ void main() {
     /// Abre um orçamento novo para o cliente de teste e escreve o problema.
     Future<void> orcar(WidgetTester tester) async {
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/cadastro-os', arguments: 'Orçamento');
+      navegador.pushNamed(Enderecos.novoOrcamento);
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Selecionar Cliente...'));
       await tocar(tester, find.text('Cliente Teste'));
@@ -262,7 +263,7 @@ void main() {
 
     testWidgets('CPF repetido mostra de quem é e usa o cadastro que existe', (tester) async {
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      navegador.pushNamed(Enderecos.novaOs);
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Selecionar Cliente...'));
       await tocar(tester, find.text('Criar Novo'));
@@ -317,7 +318,7 @@ void main() {
       await tester.pumpAndSettle();
       confere();
 
-      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 0});
+      navegador.pushNamed(Enderecos.ordens);
       await tester.pumpAndSettle();
       confere();
 
@@ -341,13 +342,13 @@ void main() {
       }
 
       await procurar(); // painel
-      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 0});
+      navegador.pushNamed(Enderecos.ordens);
       await tester.pumpAndSettle();
       await procurar();
       tester.widget<TabBar>(find.byType(TabBar)).controller!.index = 1;
       await tester.pumpAndSettle();
       await procurar();
-      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      navegador.pushNamed(Enderecos.novaOs);
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Selecionar Cliente...'));
       await procurar();
@@ -357,7 +358,7 @@ void main() {
       await db.inserirCliente(ClientesCompanion.insert(
           nome: 'Outra Pessoa', telefone: '55999990001', cpf: '11111111111'));
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 1});
+      navegador.pushNamed(Enderecos.clientes);
       await tester.pumpAndSettle();
 
       await tocar(tester, find.byType(FloatingActionButton));
@@ -388,13 +389,13 @@ void main() {
     testWidgets('filtro e aba não voltam sozinhos depois de abrir outra tela', (tester) async {
       final navegador = await abrirApp(tester);
       Future<void> irEVoltar() async {
-        navegador.pushNamed('/cadastro-os', arguments: 'OS');
+        navegador.pushNamed(Enderecos.novaOs);
         await tester.pumpAndSettle();
         navegador.pop();
         await tester.pumpAndSettle();
       }
 
-      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 0, 'statusFilter': 'Pendente'});
+      navegador.pushNamed(Enderecos.ordensCom('Pendente'));
       await tester.pumpAndSettle();
       expect(marcado(tester, 'Pendente'), isTrue);
 
@@ -416,7 +417,7 @@ void main() {
     Future<int> abrirOrcamento(WidgetTester tester) async {
       final id = await gravar('Orçamento');
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/detalhes-os', arguments: await ler(id));
+      navegador.pushNamed(Enderecos.os(id));
       await tester.pumpAndSettle();
       return id;
     }
@@ -486,7 +487,7 @@ void main() {
       final nova = await gravar('Orçamento', ficha: ficha);
       await gravar('OS', modelo: 'Modelo Y');
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/detalhes-os', arguments: await ler(nova));
+      navegador.pushNamed(Enderecos.os(nova));
       await tester.pumpAndSettle();
 
       expect(find.text('000000000000001'), findsOneWidget);
@@ -561,7 +562,7 @@ void main() {
       final id = await gravar('Orçamento');
       final delas = await outro.fazer('travar', {'ordemId': id});
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/detalhes-os', arguments: await ler(id));
+      navegador.pushNamed(Enderecos.os(id));
       await tester.pumpAndSettle();
       expect(find.text('Beto está com esta OS aberta. Você pode ver, mas não mudar.'), findsOneWidget);
       expect(find.text('Liberar para Mim'), findsNothing); // só o dono
@@ -624,7 +625,7 @@ void main() {
     testWidgets('a senha só aparece ao tocar, e fica anotado quem viu', (tester) async {
       final id = await gravar('OS', centavos: 0, senha: '0,1,2,5');
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/detalhes-os', arguments: (await Loja().listarOrdensComCliente()).single);
+      navegador.pushNamed(Enderecos.os(id));
       await tester.pumpAndSettle();
       expect(find.text('0,1,2,5'), findsNothing);
       expect(find.text('Padrão Visual:'), findsNothing);
@@ -636,7 +637,66 @@ void main() {
       expect(find.text('Ana • 28/12/2026 às 10:00'), findsOneWidget);
       await tocar(tester, find.text('Esconder'));
       expect(find.text('0,1,2,5'), findsNothing);
-      expect(id, isPositive);
+    });
+  });
+
+  group('endereço', () {
+    /// Abre a página em um endereço, como depois de atualizar.
+    Future<void> atualizarEm(WidgetTester tester, String endereco) async {
+      tester.view.physicalSize = const Size(800, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Loja.atual = Loja.com(aqui);
+      await tester.pumpWidget(GestorOsApp(endereco: endereco));
+      await Loja().conhecer();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('atualizar a página volta para a mesma OS, com a trava', (tester) async {
+      await gravar('OS', centavos: 0);
+      final id = await gravar('Orçamento', modelo: 'Modelo Y');
+      await aqui.fazer('travar', {'ordemId': id}); // a de antes de atualizar
+      await atualizarEm(tester, Enderecos.os(id));
+      expect(find.text('OC #$id'), findsOneWidget);
+      expect(find.text('Modelo Y - Azul (64GB)'), findsOneWidget);
+      expect(find.textContaining('Você pode ver, mas não mudar'), findsNothing);
+
+      // Voltar cai no painel, e não em uma página vazia.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+    });
+
+    testWidgets('o filtro da lista também fica no endereço', (tester) async {
+      await gravar('OS', centavos: 0);
+      await gravar('Orçamento', modelo: 'Modelo Y');
+      await atualizarEm(tester, Enderecos.ordensCom('Em Manutenção'));
+      expect(find.text('Modelo X - Azul (64GB)'), findsOneWidget);
+      expect(find.text('Modelo Y - Azul (64GB)'), findsNothing);
+    });
+
+    testWidgets('OS apagada avisa e volta para o painel', (tester) async {
+      await atualizarEm(tester, Enderecos.os(99));
+      expect(find.textContaining('#99 não existe mais'), findsOneWidget);
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+    });
+
+    testWidgets('só o dono abre a equipe pelo endereço, e quem entra depois começa no painel', (tester) async {
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed(Enderecos.equipe);
+      await tester.pumpAndSettle();
+      expect(find.text('Equipe e Cópia de Segurança'), findsNothing);
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+
+      await atualizarEm(tester, Enderecos.estoque);
+      expect(find.text('Inteligência de Estoque'), findsOneWidget);
+      await Loja().sair();
+      await tester.pumpAndSettle();
+      await digitar(tester, 'Nome', 'Ana');
+      await digitar(tester, 'Senha', senhaDeTeste);
+      await tocarComSenha(tester, find.text('Entrar'));
+      expect(find.text('Olá, Ana!'), findsOneWidget);
     });
   });
 
@@ -644,7 +704,7 @@ void main() {
     testWidgets('acesso encerrado fecha as telas e pede para entrar', (tester) async {
       await gravar('OS', centavos: 0);
       final navegador = await abrirApp(tester);
-      navegador.pushNamed('/lista-ordens', arguments: 0);
+      navegador.pushNamed(Enderecos.ordens);
       await tester.pumpAndSettle();
       expect(find.text('Modelo X - Azul (64GB)'), findsOneWidget);
 

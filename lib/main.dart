@@ -2,27 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'dados/loja.dart';
-import 'screens/dashboard_page.dart';
-import 'screens/lista_ordens_page.dart';
-import 'screens/cadastro_os_page.dart';
-import 'screens/detalhes_os_page.dart';
-import 'screens/inteligencia_estoque_page.dart';
+import 'screens/enderecos.dart';
 import 'screens/entrar_page.dart';
-import 'screens/perfis_page.dart';
 
 void main() {
+  // O Flutter esquece o endereço da página assim que a tela de entrada abre,
+  // então ele é guardado antes, para voltar ao mesmo lugar depois dela.
+  final endereco = WidgetsFlutterBinding.ensureInitialized().platformDispatcher.defaultRouteName;
   Loja.atual = Loja.com(http.Client());
   Loja().conhecer();
-  runApp(const GestorOsApp());
+  runApp(GestorOsApp(endereco: endereco));
 }
 
-class GestorOsApp extends StatelessWidget {
-  const GestorOsApp({super.key});
+class GestorOsApp extends StatefulWidget {
+  /// Onde a página estava quando foi aberta ou atualizada.
+  final String endereco;
+
+  const GestorOsApp({super.key, this.endereco = Enderecos.painel});
+
+  @override
+  State<GestorOsApp> createState() => _GestorOsAppState();
+}
+
+class _GestorOsAppState extends State<GestorOsApp> {
+  late String _endereco = widget.endereco;
+  int? _perfilId;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Loja(),
-        builder: (context, _) => _buildApp(Loja().perfil),
+        builder: (context, _) {
+          final perfil = Loja().perfil;
+          // Depois que alguém sai, o próximo começa pelo painel
+          if (_perfilId != null && perfil?.id != _perfilId) _endereco = Enderecos.painel;
+          _perfilId = perfil?.id;
+          return _buildApp(perfil);
+        },
       );
 
   // A chave é o perfil: quando ele muda ou sai, as telas abertas se fecham.
@@ -84,17 +99,9 @@ class GestorOsApp extends StatelessWidget {
       onGenerateInitialRoutes: perfil != null
           ? null
           : (_) => [MaterialPageRoute<void>(builder: (_) => const EntrarPage())],
-      // Rota inicial
-      initialRoute: '/',
-      // Rotas nomeadas
-      routes: {
-        '/': (context) => const DashboardPage(),
-        '/lista-ordens': (context) => const ListaOrdensPage(),
-        '/cadastro-os': (context) => const CadastroOsPage(),
-        '/detalhes-os': (context) => const DetalhesOsPage(),
-        '/inteligencia-estoque': (context) => const InteligenciaEstoquePage(),
-        if (perfil != null && perfil.dono) '/perfis': (context) => const PerfisPage(),
-      },
+      initialRoute: _endereco,
+      onGenerateRoute: abrirEndereco,
+      onUnknownRoute: (_) => abrirEndereco(const RouteSettings(name: Enderecos.painel)),
     );
   }
 }

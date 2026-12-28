@@ -6,9 +6,16 @@ import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 import 'atualiza_sozinha.dart';
 import 'cadastro_os_page.dart';
+import 'enderecos.dart';
 
 class ListaOrdensPage extends StatefulWidget {
-  const ListaOrdensPage({super.key});
+  /// Começa na aba de clientes.
+  final bool clientes;
+
+  /// Mostra só as ordens com este status.
+  final String? status;
+
+  const ListaOrdensPage({super.key, this.clientes = false, this.status});
 
   @override
   State<ListaOrdensPage> createState() => _ListaOrdensPageState();
@@ -22,7 +29,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   List<OrdemComCliente> _todasAsOrdens = [];
   List<OrdemComCliente> _ordensExibidas = [];
   bool _carregandoOrdens = true;
-  String _filtroStatus = 'Todos';
+  late String _filtroStatus = widget.status ?? 'Todos';
   String _filtroTipo = 'Todos';
   String _buscaOrdemQuery = '';
 
@@ -32,36 +39,12 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   bool _carregandoClientes = true;
   String _buscaClienteQuery = '';
 
-  bool _argumentoLido = false;
-
   @override
   void initState() {
     super.initState();
-    // A aba padrão será definida no didChangeDependencies caso seja passado algum argumento
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.clientes ? 1 : 0);
     _carregarOrdens();
     _carregarClientes();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // O Flutter chama este método de novo ao voltar de outra tela. Reler o
-    // argumento aí desfazia a aba e o filtro que o usuário escolheu.
-    if (_argumentoLido) return;
-    _argumentoLido = true;
-
-    // Captura aba inicial se passada por argumento (0: ordens, 1: clientes)
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is int) {
-      _tabController.index = args;
-    } else if (args is Map<String, dynamic>) {
-      _tabController.index = args['tabIndex'] ?? 0;
-      if (args['statusFilter'] != null) {
-        _filtroStatus = args['statusFilter'];
-        _aplicarFiltrosOrdens();
-      }
-    }
   }
 
   @override
@@ -624,11 +607,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                 ),
                                 onTap: () {
                                   Navigator.pop(context); // fecha bottom sheet
-                                  Navigator.pushNamed(
-                                    context, 
-                                    '/detalhes-os', 
-                                    arguments: item,
-                                  ).then((_) {
+                                  Navigator.pushNamed(context, Enderecos.os(item.ordem.id)).then((_) {
                                     _carregarOrdens();
                                     _carregarClientes();
                                   });
@@ -695,7 +674,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         onPressed: () {
           if (_tabController.index == 0) {
             // Nova OS
-            Navigator.pushNamed(context, '/cadastro-os', arguments: 'OS').then((_) => _carregarOrdens());
+            Navigator.pushNamed(context, Enderecos.novaOs).then((_) => _carregarOrdens());
           } else {
             // Novo Cliente
             _mostrarDialogoCriarCliente();
@@ -894,7 +873,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          Navigator.pushNamed(context, '/detalhes-os', arguments: item).then((_) => _carregarOrdens());
+          Navigator.pushNamed(context, Enderecos.os(item.ordem.id)).then((_) => _carregarOrdens());
         },
         child: Padding(
           padding: const EdgeInsets.all(14.0),

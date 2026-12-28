@@ -6,7 +6,9 @@ import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 
 class CadastroOsPage extends StatefulWidget {
-  const CadastroOsPage({super.key});
+  final String tipo; // 'OS' ou 'Orçamento'
+
+  const CadastroOsPage({super.key, this.tipo = 'OS'});
 
   @override
   State<CadastroOsPage> createState() => _CadastroOsPageState();
@@ -17,7 +19,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   final _formKey = GlobalKey<FormState>();
 
   // Controladores do Formulário
-  String _tipoRegistro = 'OS'; // 'OS' ou 'Orçamento'
+  late String _tipoRegistro = widget.tipo; // 'OS' ou 'Orçamento'
   Cliente? _clienteSelecionado;
 
   // A última OS de cada aparelho do cliente, da mais nova para a mais antiga
@@ -49,27 +51,8 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   bool _peliculaOk = false;
   bool _capinhaOk = false;
 
-  bool _argumentoLido = false;
-
   // Entre o toque e a resposta do servidor, outro toque criaria outra OS
   bool _salvando = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // O Flutter chama este método de novo sempre que uma janela abre ou fecha
-    // por cima. Reler o argumento aí desfazia o tipo que o usuário escolheu.
-    if (_argumentoLido) return;
-    _argumentoLido = true;
-
-    // Captura o argumento inicial de Tipo de Registro (OS ou Orçamento)
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is String) {
-      setState(() {
-        _tipoRegistro = args;
-      });
-    }
-  }
 
   @override
   void dispose() {
