@@ -44,6 +44,24 @@ class RegistroLido {
         quando = _data(j['quando'])!;
 }
 
+/// Como estão as cópias de segurança. Os [avisos] já vêm prontos para mostrar.
+class SituacaoDasCopias {
+  final bool configurada;
+  final String? nuvem;
+  final String? hd;
+  final DateTime? ultimaNuvem;
+  final DateTime? ultimaHd;
+  final List<String> avisos;
+
+  SituacaoDasCopias.deJson(Map<String, dynamic> j)
+      : configurada = j['configurada'],
+        nuvem = j['nuvem'],
+        hd = j['hd'],
+        ultimaNuvem = _data(j['ultima-nuvem']),
+        ultimaHd = _data(j['ultima-hd']),
+        avisos = (j['avisos'] as List).cast();
+}
+
 /// Tudo o que a tela da OS mostra.
 class DetalhesDaOrdem {
   final OrdemComCliente ordem;
@@ -343,6 +361,15 @@ class Loja extends ChangeNotifier {
   /// os perfis.
   Future<List<RegistroLido>> registroGeral() async =>
       _lista(await _pedir('registroGeral'), RegistroLido.deJson);
+
+  Future<SituacaoDasCopias> situacaoDasCopias() async =>
+      SituacaoDasCopias.deJson(await _pedir('situacaoDasCopias'));
+
+  Future<void> copiarAgora() => _pedir('copiarAgora');
+
+  /// Sem [senha], continua a que já existe.
+  Future<void> configurarCopias({required String nuvem, required String hd, String? senha}) =>
+      _pedir('configurarCopias', {'nuvem': nuvem, 'hd': hd, 'senha': senha});
 }
 
 List<T> _lista<T>(dynamic itens, T Function(Map<String, dynamic>) ler) =>

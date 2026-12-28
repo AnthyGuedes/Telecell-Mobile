@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:aoo_clientes/database/app_database.dart';
 import 'package:aoo_clientes/regras/atendimento.dart';
 import 'package:aoo_clientes/servidor/arquivo.dart';
 import 'package:aoo_clientes/servidor/cofre.dart';
+import 'package:aoo_clientes/servidor/copias.dart';
 import 'package:aoo_clientes/servidor/portaria.dart';
 import 'package:aoo_clientes/servidor/servidor.dart';
 import 'package:path/path.dart' as p;
@@ -14,8 +16,9 @@ const _porta = 8080;
 
 /// O programa que fica ligado no PC da loja.
 ///
-///     servidor              liga o servidor
-///     servidor nova-senha   troca a senha do dono, se ele esqueceu
+///     telecell                       liga o servidor
+///     telecell nova-senha            troca a senha do dono, se ele esqueceu
+///     telecell restaurar <arquivo>   põe uma cópia de segurança no lugar do banco
 Future<void> main(List<String> argumentos) async {
   final pastas = _Pastas.achar();
   try {
@@ -24,8 +27,10 @@ Future<void> main(List<String> argumentos) async {
         await _ligar(pastas);
       case ['nova-senha']:
         await _novaSenha(pastas);
+      case ['restaurar', final arquivo]:
+        await _restaurar(pastas, arquivo);
       default:
-        stderr.writeln('Use: servidor, ou servidor nova-senha');
+        stderr.writeln('Use: telecell, telecell nova-senha ou telecell restaurar <arquivo>');
         exitCode = 64;
     }
   } on RegraException catch (e) {
@@ -79,11 +84,15 @@ Future<void> _ligar(_Pastas pastas) async {
   }
   final porta = await _reservarPorta();
   final banco = _abrirBanco(pastas);
+  final copias = Copias(banco, Directory(pastas.dados));
   final servidor = Servidor(
     banco,
+    copias: copias,
     site: createStaticHandler(pastas.site, defaultDocument: 'index.html'),
   );
   shelf_io.serveRequests(porta, servidor.atender);
+  unawaited(copias.conferirHora());
+  Timer.periodic(const Duration(minutes: 1), (_) => copias.conferirHora());
 
   stdout.writeln('Telecell ligado. Deixe esta janela aberta.\n');
   stdout.writeln('Neste PC:            http://localhost:$_porta');
@@ -111,6 +120,21 @@ Future<void> _novaSenha(_Pastas pastas) async {
     stdout.writeln('Senha trocada. Ligue o servidor e entre com ela.');
   } finally {
     await banco.close();
+    await porta.close();
+  }
+}
+
+Future<void> _restaurar(_Pastas pastas, String arquivo) async {
+  final porta = await _reservarPorta();
+  try {
+    final guardado = await restaurarCopia(
+      copia: File(arquivo),
+      senha: _lerSenha('Senha da cópia: '),
+      banco: pastas.banco,
+    );
+    stdout.writeln('Cópia restaurada. Ligue o servidor, e cada pessoa entra de novo.');
+    if (guardado != null) stdout.writeln('O banco de antes ficou guardado em $guardado');
+  } finally {
     await porta.close();
   }
 }

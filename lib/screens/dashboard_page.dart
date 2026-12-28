@@ -27,12 +27,31 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
   void initState() {
     super.initState();
     _carregarDados();
+    _verCopias();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  List<String> _avisosDaCopia = [];
+
+  // Cópia parada só aparece se alguém olhar, então o dono vê logo na entrada
+  Future<void> _verCopias() async {
+    if (!(_loja.perfil?.dono ?? false)) return;
+    try {
+      final situacao = await _loja.situacaoDasCopias();
+      if (mounted) setState(() => _avisosDaCopia = situacao.avisos);
+    } on RegraException {
+      // Tenta de novo daqui a pouco.
+    }
+  }
+
+  Future<void> _abrirEquipe() async {
+    await Navigator.pushNamed(context, '/perfis');
+    await _verCopias();
   }
 
   Future<void> _carregarDados() async {
@@ -65,6 +84,7 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
       if (!mounted) return;
       _todasAsOrdens = ordens;
       _filtrarOrdens(_searchQuery);
+      await _verCopias();
     } on RegraException {
       // Tenta de novo daqui a pouco.
     }
@@ -152,8 +172,8 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
             itemBuilder: (_) => [
               if (_loja.perfil?.dono ?? false)
                 PopupMenuItem(
-                  value: () => Navigator.pushNamed(context, '/perfis'),
-                  child: const Text('Perfis da equipe'),
+                  value: _abrirEquipe,
+                  child: const Text('Equipe e cópia de segurança'),
                 ),
               PopupMenuItem(value: _trocarSenha, child: const Text('Trocar minha senha')),
               PopupMenuItem(value: _sair, child: const Text('Sair deste aparelho')),
@@ -172,6 +192,18 @@ class _DashboardPageState extends State<DashboardPage> with AtualizaSozinha {
                   children: [
                     // Cabeçalho azul com gradiente e barra de pesquisa
                     _buildHeader(),
+
+                    if (_avisosDaCopia.isNotEmpty)
+                      Card(
+                        color: const Color(0xFFFFF3E0),
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: ListTile(
+                          leading: const Icon(Icons.warning_amber, color: Color(0xFFD35400)),
+                          title: Text(_avisosDaCopia.join('\n'), style: const TextStyle(fontSize: 13)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _abrirEquipe,
+                        ),
+                      ),
 
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),

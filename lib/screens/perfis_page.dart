@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../dados/loja.dart';
 import '../regras/atendimento.dart';
+import 'copia_card.dart';
 import 'registros_card.dart';
 import 'senha_dialog.dart';
 
-/// Só o dono abre: cria perfis, solta um perfil preso e vê o que foi apagado.
+/// Só o dono abre: cuida da cópia de segurança e dos perfis, e vê o que foi apagado.
 class PerfisPage extends StatefulWidget {
   const PerfisPage({super.key});
 
@@ -106,7 +107,7 @@ class _PerfisPageState extends State<PerfisPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(title: const Text('Perfis da Equipe')),
+      appBar: AppBar(title: const Text('Equipe e Cópia de Segurança')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _criar,
         icon: const Icon(Icons.person_add),
@@ -117,6 +118,8 @@ class _PerfisPageState extends State<PerfisPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
               children: [
+                const CopiaCard(),
+                const SizedBox(height: 16),
                 for (final perfil in _perfis) _buildPerfil(perfil),
                 const SizedBox(height: 16),
                 RegistrosCard(titulo: 'Apagados, Cadastros e Perfis', registros: _registros),

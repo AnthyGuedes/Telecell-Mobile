@@ -9,6 +9,7 @@ import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 import 'cofre.dart';
+import 'copias.dart';
 import 'portaria.dart';
 import 'travas.dart';
 
@@ -23,6 +24,7 @@ class Servidor {
 
   final AppDatabase _db;
   final Handler? _site;
+  final Copias? _copias;
   final Travas _travas;
   final Portaria portaria;
   final DateTime Function() _agora;
@@ -30,9 +32,11 @@ class Servidor {
   Servidor(
     this._db, {
     Handler? site,
+    Copias? copias,
     Cofre cofre = const Cofre(),
     DateTime Function() agora = DateTime.now,
   })  : _site = site,
+        _copias = copias,
         _agora = agora,
         _travas = Travas(agora),
         portaria = Portaria(_db, cofre, agora);
@@ -138,6 +142,10 @@ class Servidor {
     final doDono = _operacoesDoDono[nome];
     if (doDono == null) throw const _Recusado(404, 'Esta operação não existe.');
     if (!perfil.dono) throw const _Recusado(403, 'Só o dono pode fazer isto.');
+    // De longe, daria para desviar as cópias para outra pasta.
+    if (nome == 'configurarCopias' && !noPc) {
+      throw const RegraException('As pastas e a senha da cópia só mudam no PC do servidor.');
+    }
     return _json(200, await doDono(dados, perfil));
   }
 
@@ -518,6 +526,26 @@ class Servidor {
     },
     'tomarTrava': (d, p) => _travar(d.inteiro('ordemId'), p, tomar: true),
     'registroGeral': (d, p) => _lerRegistros(p),
+
+    // Cópia de segurança
+    if (_copias case final copias?) ...{
+      'situacaoDasCopias': (d, p) async => copias.situacao(),
+      'configurarCopias': (d, p) async {
+        final senha = d.opcional<String>('senha');
+        await copias.configurar(nuvem: d.texto('nuvem'), hd: d.texto('hd'), senha: senha);
+        await _registrar(
+          p,
+          'Mudou ${senha == null ? 'as pastas' : 'as pastas ou a senha'} da cópia de segurança',
+          soDono: true,
+        );
+        return null;
+      },
+      'copiarAgora': (d, p) async {
+        await copias.copiar(Destino.nuvem);
+        if (copias.ligado(Destino.hd)) await copias.copiar(Destino.hd);
+        return null;
+      },
+    },
   };
 }
 

@@ -664,7 +664,7 @@ void main() {
       expect(find.text('Analista de Dados'), findsNothing);
 
       await tocar(tester, find.byTooltip('Meu perfil'));
-      expect(find.text('Perfis da equipe'), findsNothing); // só o dono
+      expect(find.text('Equipe e cópia de segurança'), findsNothing); // só o dono
       await tocar(tester, find.text('Sair deste aparelho'));
       expect(find.text('Entrar'), findsOneWidget);
     });
@@ -674,7 +674,7 @@ void main() {
       await Loja().conhecer();
       await abrirApp(tester);
       await tocar(tester, find.byTooltip('Meu perfil'));
-      await tocar(tester, find.text('Perfis da equipe'));
+      await tocar(tester, find.text('Equipe e cópia de segurança'));
       expect(find.textContaining('Aberto em Celular Android (Chrome)'), findsNWidgets(3));
 
       await tocar(tester, find.text('Novo Perfil'));
