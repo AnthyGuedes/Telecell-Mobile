@@ -66,16 +66,13 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 28/12/2026 | Senha de login com 8 caracteres ou mais; 5 erros seguidos bloqueiam por 1 minuto | Dificulta adivinhar |
 | 28/12/2026 | O app Android deixa de ser usado, e a pasta fica. O Analista de IA sai do menu até a etapa 6 | Um jeito só de usar, pelo navegador |
 | 28/12/2026 | Separar o Wi-Fi dos clientes e criptografar a conexão ficam para depois | O dono verifica no futuro |
-
-**Desvios da etapa 4, esperando a minha confirmação**
-
-- O cadastro do cliente não trava: se mudou em outro aparelho, a segunda pessoa é avisada antes de gravar.
-- Pagamento apagado também aparece só para o dono, e não dentro da OS para todos.
-- IMEI diferente do que a ficha já tem é recusado com aviso; antes era ignorado.
-- O painel e as listas se atualizam sozinhos a cada 15 segundos.
-- Cópia diária depois das 18h; ficam as 30 mais novas em cada lugar; a senha da cópia tem 12 caracteres ou mais.
-- As pastas e a senha da cópia só mudam no PC do servidor.
-- A fonte Roboto entrou no projeto, para a página abrir sem internet.
+| 28/12/2026 | O cadastro do cliente não trava: se mudou em outro aparelho, a segunda pessoa é avisada antes de gravar | Mudar um cadastro é rápido, e o aviso basta |
+| 28/12/2026 | Pagamento apagado também aparece só para o dono, e não dentro da OS | Segue a regra do que foi apagado |
+| 28/12/2026 | IMEI diferente do que a ficha já tem é recusado com aviso | Antes era ignorado, sem ninguém saber |
+| 28/12/2026 | O painel e as listas se atualizam sozinhos a cada 15 segundos | Mostram o que mudou nos outros aparelhos |
+| 28/12/2026 | Cópia diária depois das 18h; ficam as 30 mais novas em cada lugar; a senha da cópia tem 12 caracteres ou mais | Pega o dia de trabalho sem encher o disco, e a senha protege o arquivo fora da loja |
+| 28/12/2026 | As pastas e a senha da cópia só mudam no PC do servidor | De longe, daria para desviar as cópias |
+| 28/12/2026 | A fonte Roboto fica dentro do projeto | A página abre sem internet |
 
 ## 2. Modo TDAH
 
