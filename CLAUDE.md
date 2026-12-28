@@ -10,7 +10,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 |---|---|---|
 | 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
 | 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em revisão |
-| 3. Banco novo | as telas atuais funcionam com as tabelas novas | ⬜ |
+| 3. Banco novo | as telas atuais funcionam com as tabelas novas | 🟡 em planejamento |
 | 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
 | 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
 | 6. Estoque e IA | a definir | ⬜ |
@@ -39,6 +39,12 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | A aprovação fica na tabela de aprovações; o texto "Orçamento Aprovado:" não entra mais no campo do serviço | Cada aprovação guarda valor e data, e o campo guarda só o serviço |
 | 27/12/2026 | Tocar no status "Aguardando Retirada" faz o mesmo que "Concluir Reparo" | O que foi digitado não se perde |
 | 27/12/2026 | Ticket médio é o dinheiro recebido dividido pelas OS que tiveram pagamento no período | Acompanha a regra do faturamento |
+| 27/12/2026 | Cada aparelho tem uma ficha com modelo, cor, memória e IMEI opcional, e a OS aponta para ela | Junta todos os consertos do mesmo aparelho |
+| 27/12/2026 | O orçamento continua com um valor só, sem separar peça e mão de obra | É o mais rápido no balcão |
+| 27/12/2026 | CPF e senha do aparelho continuam obrigatórios e guardados, como hoje | A senha é necessária para mexer no aparelho |
+| 27/12/2026 | CPF repetido abre o cadastro que já existe | Um cadastro por CPF, com o histórico junto |
+| 27/12/2026 | O modelo é digitado com sugestão dos já usados; maiúscula e espaço não criam outro modelo | A Curva ABC para de dividir o mesmo modelo |
+| 27/12/2026 | Garantia e prazo de entrega ficam para depois do banco novo | A etapa fica menor, e acrescentar depois é simples |
 
 ## 2. Modo TDAH
 
@@ -115,7 +121,7 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Servidor: em Dart, reaproveitando as regras e o banco do app, ou em outra tecnologia?
 - IA: fica em pausa até as regras estarem certas, ou volta antes? No navegador, a IA no aparelho exige HTTPS (conexão com certificado).
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
-- Orçamento separado em peça e mão de obra, como pede o art. 40 do CDC: entra no banco novo, na etapa 3?
+- Enviar ou imprimir o orçamento: o art. 40 do CDC pede peça e mão de obra, condições de pagamento e datas. Com um valor só, escrever isso no campo do serviço?
 - Painel: mostrar quanto entrou no mês?
 - Lista e painel ainda escrevem "R$ 1250.00"; trocar por "R$ 1.250,00".
 - Devolução de parte do dinheiro: hoje é excluir o pagamento e lançar o valor certo, que fica com a data de hoje.
@@ -125,6 +131,7 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Cadastro: "Puxar Dados" erra nomes com parênteses, como "iPhone SE (2020)".
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
+- Prazo: guardar a data prometida ao cliente?
 - Estoque: só sugestão de compra, controle de peças ou também venda de acessórios?
 - Permissões: todos fazem tudo com registro de quem fez, ou acesso por função?
-- CPF e senha do aparelho: sempre obrigatórios, ou só quando necessário?
+- Senha do aparelho: no servidor da etapa 4, quem pode ver, e como protegê-la no backup?
