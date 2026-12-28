@@ -94,6 +94,10 @@ void main() {
           contains('Pedido recusado'));
       expect(await _pedidoCru(servidor, host: 'localhost:8080', tipo: 'text/plain'),
           contains('Pedido recusado'));
+      // Outro aparelho da rede que escreve "localhost" no pedido.
+      expect(await _pedidoCru(servidor, host: 'localhost:8080', de: '192.168.0.66'),
+          contains('"noPc":false'));
+      expect(await _pedidoCru(servidor, host: 'localhost:8080'), contains('"noPc":true'));
     });
 
     test('só o dono cria perfis, encerra acessos e vê o que foi apagado', () async {
@@ -260,6 +264,16 @@ void main() {
       expect((ordem.servicoExecutado, ordem.valorCentavos), ('Troca de tela e bateria', 9000));
     });
 
+    test('a mesma pessoa em duas abas: só a última aberta grava', () async {
+      final id = await abrirOs();
+      final primeira = await travar(balcao, id);
+      final segunda = await travar(balcao, id);
+      final proposta = {'ordemId': id, 'valor': 1000, 'forma': 'pix'};
+      expect(await balcao.pedir('registrarPagamento', {...proposta, 'trava': primeira}),
+          recusado(409, 'Nada foi gravado'));
+      await balcao.fazer('registrarPagamento', {...proposta, 'trava': segunda});
+    });
+
     test('o dono toma a OS esquecida, e quem sai do sistema solta as suas', () async {
       final id = await abrirOs();
       final daAna = await travar(balcao, id);
@@ -397,18 +411,19 @@ Future<String> _pedidoCru(
   required String host,
   String? origem,
   String tipo = 'application/json',
+  String de = '127.0.0.1',
 }) async {
-  final doPc = _ComCabecalhos(servidor, host, {'host': host, if (origem != null) 'origin': origem});
+  final doPc = _ComCabecalhos(servidor, de, {'host': host, if (origem != null) 'origin': origem});
   final r = await doPc.post(Uri.parse('http://$host/api/situacao'), headers: {'content-type': tipo}, body: '{}');
   return r.body;
 }
 
 class _ComCabecalhos extends http.BaseClient {
   final Servidor servidor;
-  final String host;
+  final String de;
   final Map<String, String> extras;
 
-  _ComCabecalhos(this.servidor, this.host, this.extras);
+  _ComCabecalhos(this.servidor, this.de, this.extras);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -417,7 +432,7 @@ class _ComCabecalhos extends http.BaseClient {
       request.url,
       headers: {...request.headers, ...extras},
       body: request.finalize(),
-      context: {'shelf.io.connection_info': conexaoDe('127.0.0.1')},
+      context: {'shelf.io.connection_info': conexaoDe(de)},
     ));
     return http.StreamedResponse(r.read(), r.statusCode);
   }
