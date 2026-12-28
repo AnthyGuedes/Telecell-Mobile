@@ -836,6 +836,36 @@ void main() {
       expect(find.text('Ficha do Cliente'), findsOneWidget);
     }, variant: windows);
 
+    testWidgets('Nova OS em duas colunas grava e volta para o painel', (tester) async {
+      await abrirNoNotebook(tester);
+      await tocar(tester, find.text('Nova OS'));
+      expect(tester.getTopLeft(find.text('Checklist Física e Acessórios')).dy,
+          tester.getTopLeft(find.text('Identificação do Cliente')).dy);
+
+      await tocar(tester, find.text('Selecionar Cliente...'));
+      await tocar(tester, find.text('Cliente Teste'));
+      await digitar(tester, 'Modelo (ex: iPhone 13)', 'Modelo Z');
+      await digitar(tester, 'Cor (ex: Azul, Preto)', 'Azul');
+      await tocar(tester, find.text('Ordens'));
+      await tocar(tester, find.text('Continuar Aqui'));
+
+      // Mudar o tamanho da janela não apaga nada.
+      tester.view.physicalSize = const Size(700, 768);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(1366, 768);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Modelo Z'), findsOneWidget);
+
+      await digitar(tester, 'Senha Desbloqueio', '1234');
+      await digitar(tester, 'Peças a serem Trocadas / Serviço Contratado', 'Troca de tela');
+      await digitar(tester, 'Valor Pré-Acordado (R\$)', '300');
+      await tester.enterText(find.byType(TextFormField).last, 'Tela quebrada');
+      await tocar(tester, find.text('Cadastrar Entrada de Serviço'));
+      expect(find.text('Descartar o que foi digitado?'), findsNothing);
+      expect(find.text('Últimas Ordens'), findsOneWidget);
+      expect(find.textContaining('Modelo Z - Azul (128GB)'), findsOneWidget);
+    }, variant: windows);
+
     testWidgets('janela estreita usa o visual do celular', (tester) async {
       await abrirNoNotebook(tester);
       tester.view.physicalSize = const Size(700, 768);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../dados/loja.dart';
 import '../regras/atendimento.dart';
 import 'copia_card.dart';
+import 'moldura.dart';
 import 'registros_card.dart';
 import 'senha_dialog.dart';
 
@@ -107,7 +108,10 @@ class _PerfisPageState extends State<PerfisPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(title: const Text('Equipe e Cópia de Segurança')),
+      appBar: AppBar(
+        title: const Text('Equipe e Cópia de Segurança'),
+        automaticallyImplyLeading: !ehComputador(context),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _criar,
         icon: const Icon(Icons.person_add),
@@ -118,11 +122,14 @@ class _PerfisPageState extends State<PerfisPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
               children: [
-                const CopiaCard(),
-                const SizedBox(height: 16),
-                for (final perfil in _perfis) _buildPerfil(perfil),
-                const SizedBox(height: 16),
-                RegistrosCard(titulo: 'Apagados, Cadastros e Perfis', registros: _registros),
+                for (final cartao in [
+                  const CopiaCard(),
+                  const SizedBox(height: 16),
+                  for (final perfil in _perfis) _buildPerfil(perfil),
+                  const SizedBox(height: 16),
+                  RegistrosCard(titulo: 'Apagados, Cadastros e Perfis', registros: _registros),
+                ])
+                  LarguraDeLeitura(child: cartao),
               ],
             ),
     );

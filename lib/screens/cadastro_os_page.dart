@@ -4,6 +4,8 @@ import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
+import 'enderecos.dart';
+import 'moldura.dart';
 
 class CadastroOsPage extends StatefulWidget {
   final String tipo; // 'OS' ou 'Orçamento'
@@ -17,6 +19,10 @@ class CadastroOsPage extends StatefulWidget {
 class _CadastroOsPageState extends State<CadastroOsPage> {
   final Loja _loja = Loja();
   final _formKey = GlobalKey<FormState>();
+
+  // O campo do modelo guarda o próprio texto, e a chave o mantém se a janela
+  // mudar de tamanho
+  final _chaveDaFicha = GlobalKey();
 
   // Controladores do Formulário
   late String _tipoRegistro = widget.tipo; // 'OS' ou 'Orçamento'
@@ -53,6 +59,22 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   // Entre o toque e a resposta do servidor, outro toque criaria outra OS
   bool _salvando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Moldura.de(context)?.temAlgoDigitado = () =>
+        _clienteSelecionado != null ||
+        _modelo.isNotEmpty ||
+        [
+          _corController,
+          _imeiController,
+          _senhaController,
+          _problemaController,
+          _servicoPrevistoController,
+          _valorPrevistoController,
+        ].any((campo) => campo.text.isNotEmpty);
+  }
 
   @override
   void dispose() {
@@ -198,7 +220,11 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
             backgroundColor: const Color(0xFF27AE60),
           ),
         );
-        Navigator.pop(context, true); // Retorna com sinal de sucesso
+        if (ehComputador(context)) {
+          irPara(context, Enderecos.painel);
+        } else {
+          Navigator.pop(context, true); // Retorna com sinal de sucesso
+        }
       } on RegraException catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.motivo)));
@@ -215,6 +241,65 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final computador = ehComputador(context);
+
+    final doAparelho = [
+      // Seleção de Cliente
+      _buildClienteSelectorSection(),
+
+      // Aparelhos que este cliente já trouxe
+      if (_aparelhosDoCliente.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _buildEscolhaDoAparelho(),
+      ],
+
+      const SizedBox(height: 16),
+
+      // Ficha Técnica do Aparelho (Marca, Cor, Senha, CPF do Cliente)
+      if (!_faltaEscolher) ...[
+        KeyedSubtree(key: _chaveDaFicha, child: _buildTechnicalSpecsSection()),
+        const SizedBox(height: 16),
+      ],
+
+      // Detalhamento de Serviço contratado direto (Apenas para OS)
+      if (_tipoRegistro == 'OS') ...[
+        _buildDetalhamentoServicoCard(),
+        const SizedBox(height: 16),
+      ],
+    ];
+
+    final daEntrada = [
+      // Checklist de Entrada Físico e Acessórios
+      _buildChecklistSection(),
+      const SizedBox(height: 16),
+
+      // Relato do Problema
+      _buildProblemaSection(),
+      const SizedBox(height: 24),
+
+      // Botão de Salvar
+      SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton(
+          onPressed: _salvando ? null : _salvarOS,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF1565C0),
+            foregroundColor: Colors.white,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: Text(
+            _tipoRegistro == 'OS' ? 'Cadastrar Entrada de Serviço' : 'Registrar Orçamento',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          ),
+        ),
+      ),
+      const SizedBox(height: 30),
+    ];
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -223,72 +308,33 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: const Color(0xFF1565C0),
+        automaticallyImplyLeading: !computador,
       ),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Form(
             key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Toggle Tipo de Registro
-                _buildTipoRegistroToggle(),
-                const SizedBox(height: 16),
-
-                // Seleção de Cliente
-                _buildClienteSelectorSection(),
-                
-                // Aparelhos que este cliente já trouxe
-                if (_aparelhosDoCliente.isNotEmpty) ...[
+            child: LarguraDeLeitura(
+              maxima: 1200,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Toggle Tipo de Registro
+                  _buildTipoRegistroToggle(),
                   const SizedBox(height: 16),
-                  _buildEscolhaDoAparelho(),
+                  if (computador)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Column(children: doAparelho)),
+                        const SizedBox(width: 16),
+                        Expanded(child: Column(children: daEntrada)),
+                      ],
+                    )
+                  else ...[...doAparelho, ...daEntrada],
                 ],
-                
-                const SizedBox(height: 16),
-
-                // Ficha Técnica do Aparelho (Marca, Cor, Senha, CPF do Cliente)
-                if (!_faltaEscolher) ...[
-                  _buildTechnicalSpecsSection(),
-                  const SizedBox(height: 16),
-                ],
-
-                // Detalhamento de Serviço contratado direto (Apenas para OS)
-                if (_tipoRegistro == 'OS') ...[
-                  _buildDetalhamentoServicoCard(),
-                  const SizedBox(height: 16),
-                ],
-
-                // Checklist de Entrada Físico e Acessórios
-                _buildChecklistSection(),
-                const SizedBox(height: 16),
-
-                // Relato do Problema
-                _buildProblemaSection(),
-                const SizedBox(height: 24),
-
-                // Botão de Salvar
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _salvando ? null : _salvarOS,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1565C0),
-                      foregroundColor: Colors.white,
-                      elevation: 3,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      _tipoRegistro == 'OS' ? 'Cadastrar Entrada de Serviço' : 'Registrar Orçamento',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-              ],
+              ),
             ),
           ),
         ),

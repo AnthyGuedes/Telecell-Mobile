@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../dados/loja.dart';
+import 'moldura.dart';
 
 class InteligenciaEstoquePage extends StatefulWidget {
   const InteligenciaEstoquePage({super.key});
@@ -118,6 +119,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
         title: const Text('Inteligência de Estoque'),
+        automaticallyImplyLeading: !ehComputador(context),
         elevation: 0,
         backgroundColor: const Color(0xFF1565C0),
       ),
@@ -139,7 +141,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16.0),
-                    child: Column(
+                    child: LarguraDeLeitura(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Card Resumo das Métricas
@@ -172,7 +174,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
                           },
                         ),
                       ],
-                    ),
+                    )),
                   ),
                 ),
     );
