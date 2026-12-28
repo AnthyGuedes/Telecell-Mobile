@@ -53,6 +53,15 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | A Curva ABC conta por modelo, juntando cores e memórias | Cor e memória dividiam o mesmo modelo |
 | 27/12/2026 | Apagar a única OS de um aparelho apaga também a ficha dele | Não sobra ficha sem conserto |
 | 27/12/2026 | CPF repetido: antes de abrir o cadastro que já existe, a tela mostra de quem ele é e pergunta | Um número errado cairia no cadastro de outra pessoa |
+| 28/12/2026 | Servidor em Dart, a linguagem do app | Aproveita as regras, o banco e os testes que já existem |
+| 28/12/2026 | Um login por pessoa. Todos fazem tudo, e o sistema guarda quem fez. Só o dono cria perfis e cuida da cópia de segurança | A equipe não trava, e cada ação tem um responsável |
+| 28/12/2026 | Cada perfil fica aberto em um aparelho por vez. Para usar em outro, é preciso sair no aparelho de origem | Ninguém usa o perfil de outra pessoa em paralelo |
+| 28/12/2026 | O acesso não termina sozinho: só a própria pessoa sai, ou o dono encerra, pelo perfil dele ou no PC do servidor | Quase nunca digitar a senha; o dono resolve aparelho quebrado ou perdido |
+| 28/12/2026 | Enquanto uma pessoa mexe em uma OS, ela fica travada para as outras | Só uma pessoa muda a OS por vez |
+| 28/12/2026 | O registro de quem fez aparece para todos dentro da OS; o que foi apagado, só para o dono | A equipe sabe com quem falar sobre cada conserto |
+| 28/12/2026 | A senha do aparelho fica escondida até alguém tocar, e o sistema guarda quem viu | Quem passa pelo balcão não lê |
+| 28/12/2026 | Cópia de segurança criptografada: todo dia na nuvem e toda semana em um HD externo guardado fora do PC | Se um vírus atingir o PC e a nuvem, o HD se salva |
+| 28/12/2026 | Separar o Wi-Fi dos clientes e criptografar a conexão ficam para depois | O dono verifica no futuro |
 
 ## 2. Modo TDAH
 
@@ -126,7 +135,7 @@ Flutter 3.32, a partir da 3.32.1 (que traz o Dart 3.8.1). A 3.50.4 instala e tes
 
 Ideias e dúvidas que não travam a etapa atual, uma por linha.
 
-- Servidor: em Dart, reaproveitando as regras e o banco do app, ou em outra tecnologia?
+- Wi-Fi: clientes e equipe usam a mesma rede, e sem criptografia alguém nela pode ler CPF e senhas. Resolver antes de cadastrar clientes reais.
 - IA: fica em pausa até as regras estarem certas, ou volta antes? No navegador, a IA no aparelho exige HTTPS (conexão com certificado).
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
 - Enviar ou imprimir o orçamento: o art. 40 do CDC pede peça e mão de obra, condições de pagamento e datas. Com um valor só, escrever isso no campo do serviço?
@@ -144,5 +153,3 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
 - Prazo: guardar a data prometida ao cliente?
 - Estoque: só sugestão de compra, controle de peças ou também venda de acessórios?
-- Permissões: todos fazem tudo com registro de quem fez, ou acesso por função?
-- Senha do aparelho: no servidor da etapa 4, quem pode ver, e como protegê-la no backup?
