@@ -1,0 +1,79 @@
+# Testa o projeto no Windows e monta o programa que vai no PC da loja.
+name: Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  programa:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar o Flutter 3.32.4
+        run: |
+          git clone --quiet --depth 1 --branch 3.32.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$(cygpath -w "$RUNNER_TEMP/flutter/bin")" >> "$GITHUB_PATH"
+
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Montar
+        run: |
+          flutter build web --release --no-web-resources-cdn
+          mkdir -p Telecell
+          cp -r build/web Telecell/site
+          dart compile exe bin/servidor.dart -o Telecell/telecell.exe
+
+      # Liga o programa de verdade, grava, copia, estraga e restaura.
+      - name: Conferir o programa montado
+        run: |
+          mkdir -p "$RUNNER_TEMP/loja/nuvem" "$RUNNER_TEMP/loja/hd"
+          cp -r Telecell "$RUNNER_TEMP/loja/"
+          cd "$RUNNER_TEMP/loja"
+          pasta=$(cygpath -m "$PWD")
+          ligar() {
+            ./Telecell/telecell.exe & servidor=$!
+            curl -s --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/
+          }
+          desligar() { kill "$servidor"; wait "$servidor" || true; }
+          pedir() {
+            curl -sS --fail-with-body -b biscoito -c biscoito -H 'content-type: application/json' \
+              -d "$2" "http://localhost:8080/api/$1"
+            echo
+          }
+          ligar
+          curl -s --fail http://localhost:8080/ | grep -q flutter_bootstrap
+          pedir criarDono '{"nome":"Dono Teste","senha":"senha-ficticia"}'
+          pedir inserirCliente '{"nome":"Cliente Teste","telefone":"55999990000","cpf":"000.000.000-00"}'
+          pedir configurarCopias "{\"nuvem\":\"$pasta/nuvem\",\"hd\":\"$pasta/hd\",\"senha\":\"copia-ficticia-1\"}"
+          pedir copiarAgora '{}'
+          pedir excluirCliente '{"id":1}'
+          desligar
+          ls -l nuvem hd Telecell/dados
+          echo copia-ficticia-1 | ./Telecell/telecell.exe restaurar "$(ls "$pasta"/hd/*.tcbk)"
+          ligar
+          pedir entrar '{"nome":"Dono Teste","senha":"senha-ficticia"}'
+          pedir listarClientes '{}' | grep 'Cliente Teste'
+          desligar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telecell-Windows
+          path: Telecell
+          if-no-files-found: error

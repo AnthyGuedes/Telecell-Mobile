@@ -11,7 +11,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
 | 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em revisão |
 | 3. Banco novo | as telas atuais funcionam com as tabelas novas | 🟡 em revisão |
-| 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
+| 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | 🟡 em revisão |
 | 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
 | 6. Estoque e IA | a definir | ⬜ |
 
@@ -61,7 +61,21 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 28/12/2026 | O registro de quem fez aparece para todos dentro da OS; o que foi apagado, só para o dono | A equipe sabe com quem falar sobre cada conserto |
 | 28/12/2026 | A senha do aparelho fica escondida até alguém tocar, e o sistema guarda quem viu | Quem passa pelo balcão não lê |
 | 28/12/2026 | Cópia de segurança criptografada: todo dia na nuvem e toda semana em um HD externo guardado fora do PC | Se um vírus atingir o PC e a nuvem, o HD se salva |
+| 28/12/2026 | A trava da OS solta quando a pessoa fecha a tela, fica 1 minuto sem conexão ou o dono libera | Aparelho que dormiu não prende a OS nem grava por cima |
+| 28/12/2026 | O primeiro perfil, o do dono, só pode ser criado no PC do servidor | Ninguém no Wi-Fi vira dono |
+| 28/12/2026 | Senha de login com 8 caracteres ou mais; 5 erros seguidos bloqueiam por 1 minuto | Dificulta adivinhar |
+| 28/12/2026 | O app Android deixa de ser usado, e a pasta fica. O Analista de IA sai do menu até a etapa 6 | Um jeito só de usar, pelo navegador |
 | 28/12/2026 | Separar o Wi-Fi dos clientes e criptografar a conexão ficam para depois | O dono verifica no futuro |
+
+**Desvios da etapa 4, esperando a minha confirmação**
+
+- O cadastro do cliente não trava: se mudou em outro aparelho, a segunda pessoa é avisada antes de gravar.
+- Pagamento apagado também aparece só para o dono, e não dentro da OS para todos.
+- IMEI diferente do que a ficha já tem é recusado com aviso; antes era ignorado.
+- O painel e as listas se atualizam sozinhos a cada 15 segundos.
+- Cópia diária depois das 18h; ficam as 30 mais novas em cada lugar; a senha da cópia tem 12 caracteres ou mais.
+- As pastas e a senha da cópia só mudam no PC do servidor.
+- A fonte Roboto entrou no projeto, para a página abrir sem internet.
 
 ## 2. Modo TDAH
 
@@ -129,6 +143,8 @@ Flutter 3.32, a partir da 3.32.1 (que traz o Dart 3.8.1). A 3.50.4 instala e tes
 | Instalar | `flutter pub get` |
 | Analisar | `flutter analyze` |
 | Testar | `flutter test` |
+| Montar as telas | `flutter build web --no-web-resources-cdn` |
+| Ligar o servidor, depois de montar as telas | `dart run bin/servidor.dart` |
 | Gerar o código do banco, depois de mudar tabelas | `dart run build_runner build --delete-conflicting-outputs` |
 
 ## 8. Para depois
@@ -147,7 +163,6 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - CPF: hoje aceita qualquer número. Conferir se tem 11 números e se é válido?
 - Busca: procurar também pelo IMEI?
 - Aparelho que já tem uma OS aberta: avisar antes de abrir outra?
-- Tocar duas vezes em "Cadastrar" antes de a gravação terminar cria duas OS; travar o botão na etapa 4, em que a rede deixa a gravação mais lenta.
 - No navegador com leitor de tela ligado, tocar na sugestão de modelo abre a lista de armazenamento; conferir na etapa 5.
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?

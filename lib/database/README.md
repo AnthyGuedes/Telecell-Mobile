@@ -8,8 +8,8 @@ Esta documentação detalha a arquitetura, estrutura de tabelas, relacionamentos
 
 - **ORM / Query Builder:** [Drift (anteriormente Moor)](https://drift.simonbinder.eu/) — Versão `^2.14.0`
 - **Engine Relacional:** SQLite nativo via `sqlite3_flutter_libs` (`^0.5.15`)
-- **Localização de Arquivo:** `getApplicationDocumentsDirectory()` via `path_provider` (`telecell.db`). O `gestor_os.db`, do protótipo, não é lido nem apagado
-- **Padrão de Projeto:** Singleton Pattern com Conexão Assíncrona (`LazyDatabase`)
+- **Localização de Arquivo:** `dados/telecell.db`, ao lado do `telecell.exe`. Com `dart run`, `build/dados/telecell.db`
+- **Quem abre:** só o servidor (`lib/servidor/arquivo.dart`), em modo WAL. As telas falam com ele por `lib/dados/loja.dart`
 
 ---
 
@@ -24,6 +24,9 @@ As colunas, os tipos e o diagrama ficam em um lugar só: o [dicionário de tabel
 | `OrdensServico` | Cada OS ou orçamento | `Aparelhos` |
 | `Aprovacoes` | Cada resposta do cliente a um valor | `OrdensServico` |
 | `Pagamentos` | Cada valor recebido | `OrdensServico` |
+| `Perfis` | Quem pode entrar | — |
+| `Acessos` | O aparelho em que cada perfil está aberto | `Perfis` |
+| `Registros` | Quem fez cada coisa | `Perfis` |
 
 ---
 
