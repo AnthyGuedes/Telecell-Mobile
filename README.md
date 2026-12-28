@@ -18,6 +18,8 @@ O **Telecell Mobile** é um sistema em **Flutter** para gestão de assistência 
 * **Navegação por Filtros:** Toque em qualquer card de métrica para filtrar a lista diretamente pela etapa selecionada.
 * **Ações Rápidas (Quick Actions):** Atalhos diretos para criação de nova OS, novo Orçamento, consulta de clientes e análise de estoque.
 
+* **No Computador:** Menu fixo à esquerda, os cinco cards em uma linha, as últimas ordens no painel e a lista ao lado da OS aberta. Celular e tablet têm o visual de toque.
+
 ### 2. 📝 Gestão de Ordens de Serviço (OS) & Orçamentos (OC)
 * **Diferenciação de Registros:** Suporte nativo para emissão de Ordens de Serviço (OS) e Orçamentos Prévios (OC).
 * **Checklist Técnico de Entrada:** Verificação inicial de estado físico do aparelho (teste de Display e Touchscreen), Senha de Desbloqueio, acessórios deixados e IMEI, que é opcional.
@@ -67,7 +69,7 @@ O servidor é um programa que fica aberto em um PC com Windows. Os outros aparel
 2. **Extraia** em uma pasta fixa, como `C:\Telecell`. O banco fica em `C:\Telecell\dados`: não ponha essa pasta dentro do OneDrive nem do Google Drive.
 3. **Abra o `telecell.exe`.** O Windows pode avisar que não conhece o programa, porque ele não tem assinatura paga: **Mais informações → Executar assim mesmo**. Quando o firewall perguntar, permita só em **redes privadas**.
 4. **Crie o perfil do dono:** neste PC, abra `http://localhost:8080`. Só ali dá para criar.
-5. **Ligue a cópia de segurança:** no ícone do perfil, **Equipe e cópia de segurança → Pastas e Senha**. Escreva a senha da cópia em um papel e guarde longe do PC: sem ela, ninguém abre a cópia.
+5. **Ligue a cópia de segurança:** no menu, **Equipe e Cópia → Pastas e Senha**. Escreva a senha da cópia em um papel e guarde longe do PC: sem ela, ninguém abre a cópia.
 
 ### Nos outros aparelhos
 
@@ -147,6 +149,9 @@ Telecell-Mobile/
 │   ├── screens/             # Módulos de Interface com o Usuário (UI)
 │   │   ├── entrar_page.dart               # Entrada e primeiro perfil
 │   │   ├── perfis_page.dart               # Do dono: equipe, cópia e o que foi apagado
+│   │   ├── enderecos.dart                 # O endereço de cada tela
+│   │   ├── moldura.dart                   # Menu do computador e aviso de texto não salvo
+│   │   ├── linha_da_ordem.dart            # Uma OS em duas linhas, no computador
 │   │   ├── dashboard_page.dart            # Painel principal e métricas
 │   │   ├── cadastro_os_page.dart          # Formulário de criação/edição de OS e OC
 │   │   ├── lista_ordens_page.dart         # Listagem unificada de OS e Clientes

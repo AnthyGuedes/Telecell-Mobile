@@ -12,7 +12,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em revisão |
 | 3. Banco novo | as telas atuais funcionam com as tabelas novas | 🟡 em revisão |
 | 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | 🟡 em revisão |
-| 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
+| 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | 🟡 em revisão |
 | 6. Estoque e IA | a definir | ⬜ |
 
 **Decisões tomadas**
@@ -76,6 +76,8 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 28/12/2026 | No computador, menu fixo à esquerda | Tudo a um clique, de qualquer tela |
 | 28/12/2026 | No computador, a lista de OS e a OS aberta ficam lado a lado; a OS clicada fica travada para os outros | Vê a OS sem sair da lista |
 | 28/12/2026 | Celular e tablet ficam com o visual de antes, inclusive o tablet deitado | Quem já usa não precisa reaprender |
+| 28/12/2026 | Conta como computador: Windows, Mac ou Linux, com mouse e janela larga (1000 px ou mais). Janela estreita usa o visual do celular | Um tablet pode se apresentar como computador, mas não tem mouse |
+| 28/12/2026 | No computador, trocar de OS solta a anterior; se há algo digitado e não salvo, a tela pergunta antes | Nada se perde sem querer |
 
 ## 2. Modo TDAH
 
@@ -163,7 +165,7 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - CPF: hoje aceita qualquer número. Conferir se tem 11 números e se é válido?
 - Busca: procurar também pelo IMEI?
 - Aparelho que já tem uma OS aberta: avisar antes de abrir outra?
-- No navegador com leitor de tela ligado, tocar na sugestão de modelo abre a lista de armazenamento; conferir na etapa 5.
+- No navegador com leitor de tela ligado, tocar na sugestão de modelo escolhe o modelo certo, mas o toque também atinge o campo que está atrás (visto na etapa 5).
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
 - Prazo: guardar a data prometida ao cliente?
