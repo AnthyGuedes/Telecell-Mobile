@@ -735,6 +735,107 @@ void main() {
       expect(find.text('Entrar'), findsOneWidget);
     }, variant: windows);
 
+    /// Quem está com a OS, visto pelo Beto. Se estava livre, ele a solta de novo.
+    Future<String?> comQuem(int id) async {
+      final trava = await outro.fazer('travar', {'ordemId': id});
+      if (trava['trava'] != null) {
+        await outro.fazer('soltarTrava', {'ordemId': id, 'trava': trava['trava']});
+      }
+      return trava['ocupadaPor'];
+    }
+
+    testWidgets('a OS abre ao lado da lista, e só a clicada fica travada', (tester) async {
+      final x = await gravar('OS', centavos: 0);
+      final y = await gravar('OS', centavos: 0, modelo: 'Modelo Y');
+      await abrirNoNotebook(tester);
+      await tocar(tester, find.text('Ordens'));
+      expect(find.text('Clique em uma ordem para abrir aqui.'), findsOneWidget);
+      expect((await comQuem(x), await comQuem(y)), (null, null));
+
+      await tocar(tester, find.text('#$x  Modelo X - Azul (64GB)'));
+      expect(find.text('OS #$x'), findsOneWidget);
+      expect((await comQuem(x), await comQuem(y)), ('Ana', null));
+
+      await tocar(tester, find.text('#$y  Modelo Y - Azul (64GB)')); // a lista continua ali
+      expect(find.text('OS #$x'), findsNothing);
+      expect(find.text('OS #$y'), findsOneWidget);
+      expect((await comQuem(x), await comQuem(y)), (null, 'Ana'));
+
+      await tocar(tester, find.byTooltip('Fechar a OS'));
+      expect(await comQuem(y), isNull);
+
+      // Apagada, a OS some dos dois lados.
+      await tocar(tester, find.text('#$y  Modelo Y - Azul (64GB)'));
+      await tocar(tester, find.byTooltip('Excluir serviço'));
+      await tocar(tester, find.text('Excluir'));
+      expect(find.text('OS #$y'), findsNothing);
+      expect(find.text('#$y  Modelo Y - Azul (64GB)'), findsNothing);
+      expect(find.text('#$x  Modelo X - Azul (64GB)'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('o que foi digitado e não salvo só se perde se a pessoa quiser', (tester) async {
+      final x = await gravar('Orçamento');
+      final y = await gravar('OS', centavos: 0, modelo: 'Modelo Y');
+      final navegador = await abrirNoNotebook(tester);
+      await tocar(tester, find.text('#$x  Modelo X - Azul (64GB)'));
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Troca de tela');
+
+      for (final alvo in [
+        find.text('#$y  Modelo Y - Azul (64GB)'),
+        find.text('Painel'),
+        find.byTooltip('Fechar a OS'),
+      ]) {
+        await tocar(tester, alvo);
+        expect(find.text('Descartar o que foi digitado?'), findsOneWidget);
+        await tocar(tester, find.text('Continuar Aqui'));
+        expect(find.widgetWithText(TextFormField, 'Troca de tela'), findsOneWidget);
+      }
+      await navegador.maybePop(); // o botão de voltar do navegador
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Continuar Aqui'));
+
+      // Encolher a janela mostra só a OS, com o texto e a trava.
+      tester.view.physicalSize = const Size(700, 768);
+      await tester.pumpAndSettle();
+      expect(find.text('Painel'), findsNothing);
+      expect(find.widgetWithText(TextFormField, 'Troca de tela'), findsOneWidget);
+      expect(await comQuem(x), 'Ana');
+      tester.view.physicalSize = const Size(1366, 768);
+      await tester.pumpAndSettle();
+
+      // Salvo, não pergunta mais, e a lista já mostra o valor novo.
+      await digitar(tester, 'Valor do Orçamento (R\$)', '150');
+      await tocar(tester, find.text('Registrar / Salvar Proposta'));
+      expect((await ler(x)).ordem.valorCentavos, 15000);
+      expect(find.text('R\$ 150,00'), findsWidgets);
+      await digitar(tester, 'Diagnóstico Técnico / Serviço Proposto', 'Outro texto');
+      await tocar(tester, find.text('#$y  Modelo Y - Azul (64GB)'));
+      await tocar(tester, find.text('Descartar'));
+      expect(find.text('OS #$y'), findsOneWidget);
+      await tocar(tester, find.text('Painel'));
+      expect(find.text('Olá, Ana!'), findsOneWidget);
+      expect((await ler(x)).ordem.servicoExecutado, 'Troca de tela');
+      expect((await comQuem(x), await comQuem(y)), (null, null));
+    }, variant: windows);
+
+    testWidgets('outro conserto e histórico do cliente também abrem ao lado', (tester) async {
+      final antiga = await gravar('OS', centavos: 0);
+      final nova = await gravar('OS', centavos: 0, ficha: (await ler(antiga)).aparelho.id);
+      final navegador = await abrirNoNotebook(tester);
+      navegador.pushNamed(Enderecos.os(nova)); // como depois de atualizar a página
+      await tester.pumpAndSettle();
+      expect(find.text('Ordens'), findsNWidgets(2)); // no menu e na lista
+      await tocar(tester, find.text('#$antiga • 27/12/2026 • Em Manutenção'));
+      expect(find.text('OS #$antiga'), findsOneWidget);
+      expect((await comQuem(antiga), await comQuem(nova)), ('Ana', null));
+
+      await tocar(tester, find.text('Clientes'));
+      await tocar(tester, find.text('Cliente Teste'));
+      await tocar(tester, find.text('Modelo X - Azul (64GB)').first);
+      expect(find.textContaining('OS #'), findsOneWidget);
+      expect(find.text('Ficha do Cliente'), findsOneWidget);
+    }, variant: windows);
+
     testWidgets('janela estreita usa o visual do celular', (tester) async {
       await abrirNoNotebook(tester);
       tester.view.physicalSize = const Size(700, 768);

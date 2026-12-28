@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import '../dados/loja.dart';
 import '../database/app_database.dart';
 import '../regras/atendimento.dart';
@@ -6,7 +7,10 @@ import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 import 'atualiza_sozinha.dart';
 import 'cadastro_os_page.dart';
+import 'detalhes_os_page.dart';
 import 'enderecos.dart';
+import 'linha_da_ordem.dart';
+import 'moldura.dart';
 
 class ListaOrdensPage extends StatefulWidget {
   /// Começa na aba de clientes.
@@ -15,7 +19,10 @@ class ListaOrdensPage extends StatefulWidget {
   /// Mostra só as ordens com este status.
   final String? status;
 
-  const ListaOrdensPage({super.key, this.clientes = false, this.status});
+  /// No computador, a OS que já começa aberta ao lado da lista.
+  final int? aberta;
+
+  const ListaOrdensPage({super.key, this.clientes = false, this.status, this.aberta});
 
   @override
   State<ListaOrdensPage> createState() => _ListaOrdensPageState();
@@ -51,6 +58,38 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  late int? _aberta = widget.aberta;
+
+  // Uma chave por OS aberta: trocar de OS fecha a anterior, que solta a trava
+  // dela, e mudar o tamanho da janela não perde o que foi digitado.
+  GlobalKey _chaveDaAberta = GlobalKey();
+
+  Future<void> _abrirOrdem(int id) async {
+    if (!ehComputador(context)) {
+      await Navigator.pushNamed(context, Enderecos.os(id));
+      return _carregarOrdens();
+    }
+    if (id == _aberta || !(await Moldura.de(context)?.podeSair() ?? true) || !mounted) return;
+    _mostrarAoLado(id);
+  }
+
+  void _mostrarAoLado(int? id) {
+    setState(() {
+      _aberta = id;
+      _chaveDaAberta = GlobalKey();
+    });
+    // Atualizar a página volta para esta OS
+    SystemNavigator.routeInformationUpdated(
+      uri: Uri.parse(id != null
+          ? Enderecos.os(id)
+          : _filtroStatus == 'Todos'
+              ? Enderecos.ordens
+              : Enderecos.ordensCom(_filtroStatus)),
+      replace: true,
+    );
+    atualizarEmSilencio();
   }
 
   Future<void> _carregarOrdens() async {
@@ -609,6 +648,10 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                 ),
                                 onTap: () {
                                   Navigator.pop(context); // fecha bottom sheet
+                                  if (ehComputador(this.context)) {
+                                    irPara(this.context, Enderecos.os(item.ordem.id));
+                                    return;
+                                  }
                                   Navigator.pushNamed(context, Enderecos.os(item.ordem.id)).then((_) {
                                     _carregarOrdens();
                                     _carregarClientes();
@@ -635,6 +678,10 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final computador = ehComputador(context);
+    if (computador && _tabController.index == 1) return _buildClientesNoComputador();
+    if (computador || _aberta != null) return _buildLadoALado(computador);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -689,6 +736,74 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     );
   }
 
+  Widget _buildAtualizar() => IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Atualizar',
+        onPressed: () {
+          _carregarOrdens();
+          _carregarClientes();
+        },
+      );
+
+  Widget _buildClientesNoComputador() => Scaffold(
+        backgroundColor: const Color(0xFFF5F7FA),
+        appBar: AppBar(
+          title: const Text('Clientes'),
+          automaticallyImplyLeading: false,
+          actions: [_buildAtualizar()],
+        ),
+        body: LarguraDeLeitura(child: _buildClientesTab()),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _mostrarDialogoCriarCliente,
+          backgroundColor: const Color(0xFF1565C0),
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.person_add),
+          label: const Text('Novo Cliente'),
+        ),
+      );
+
+  // A lista à esquerda e a OS à direita. Se a janela ficar estreita com uma OS
+  // aberta, só ela aparece.
+  Widget _buildLadoALado(bool computador) {
+    final aberta = _aberta;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      body: Row(
+        children: [
+          if (computador) ...[
+            SizedBox(
+              width: (MediaQuery.sizeOf(context).width * 0.28).clamp(330, 460),
+              child: Scaffold(
+                backgroundColor: Colors.white,
+                appBar: AppBar(
+                  title: const Text('Ordens'),
+                  automaticallyImplyLeading: false,
+                  actions: [_buildAtualizar()],
+                ),
+                body: _buildServicosTab(),
+              ),
+            ),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(
+            child: aberta == null
+                ? Center(
+                    child: Text('Clique em uma ordem para abrir aqui.',
+                        style: TextStyle(fontSize: 15, color: Colors.grey[600])),
+                  )
+                : DetalhesOsPage(
+                    key: _chaveDaAberta,
+                    ordemId: aberta,
+                    aoFechar: () => _mostrarAoLado(null),
+                    aoAbrirOutra: _abrirOrdem,
+                    aoMudar: atualizarEmSilencio,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildServicosTab() {
     if (_carregandoOrdens) {
       return const Center(child: CircularProgressIndicator());
@@ -723,7 +838,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         ),
         
         // Filtros (Tipo e Status)
-        _buildFiltrosBar(),
+        ehComputador(context) ? _buildFiltrosEmLinha() : _buildFiltrosBar(),
 
         // Lista de Ordens
         Expanded(
@@ -739,11 +854,19 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: ehComputador(context)
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   itemCount: _ordensExibidas.length,
                   itemBuilder: (context, index) {
                     final item = _ordensExibidas[index];
-                    return _buildOrdemCard(item);
+                    return ehComputador(context)
+                        ? LinhaDaOrdem(
+                            item: item,
+                            aberta: item.ordem.id == _aberta,
+                            aoTocar: () => _abrirOrdem(item.ordem.id),
+                          )
+                        : _buildOrdemCard(item);
                   },
                 ),
         ),
@@ -751,9 +874,45 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     );
   }
 
+  static const _todosOsStatus = ['Todos', 'Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
+  static const _todosOsTipos = ['Todos', 'OS', 'Orçamento'];
+
+  // Na lista estreita do computador, os botões de filtro não cabem
+  Widget _buildFiltrosEmLinha() {
+    Widget filtro(String nome, String valor, List<String> opcoes, ValueChanged<String> aoMudar) =>
+        DropdownButtonFormField<String>(
+          value: opcoes.contains(valor) ? valor : 'Todos',
+          isExpanded: true,
+          isDense: true,
+          decoration: InputDecoration(labelText: nome),
+          items: [
+            for (final opcao in opcoes)
+              DropdownMenuItem(
+                value: opcao,
+                child: Text(opcao, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              ),
+          ],
+          onChanged: (nova) {
+            aoMudar(nova!);
+            _aplicarFiltrosOrdens();
+          },
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        children: [
+          Expanded(flex: 2, child: filtro('Tipo', _filtroTipo, _todosOsTipos, (v) => _filtroTipo = v)),
+          const SizedBox(width: 10),
+          Expanded(flex: 3, child: filtro('Status', _filtroStatus, _todosOsStatus, (v) => _filtroStatus = v)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFiltrosBar() {
-    final statusList = ['Todos', 'Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
-    final tiposList = ['Todos', 'OS', 'Orçamento'];
+    final statusList = _todosOsStatus;
+    final tiposList = _todosOsTipos;
 
     return Container(
       color: Colors.white,
@@ -875,7 +1034,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          Navigator.pushNamed(context, Enderecos.os(item.ordem.id)).then((_) => _carregarOrdens());
+          _abrirOrdem(item.ordem.id);
         },
         child: Padding(
           padding: const EdgeInsets.all(14.0),

@@ -37,13 +37,32 @@ Route<void>? abrirEndereco(RouteSettings pedido) {
     '/' => const DashboardPage(),
     '/lista-ordens' => ListaOrdensPage(clientes: dados['aba'] == 'clientes', status: dados['status']),
     '/cadastro-os' => CadastroOsPage(tipo: dados['tipo'] == 'orcamento' ? 'Orçamento' : 'OS'),
-    '/detalhes-os' when id != null => DetalhesOsPage(ordemId: id),
+    '/detalhes-os' when id != null => _Ordem(id),
     '/inteligencia-estoque' => const InteligenciaEstoquePage(),
     '/perfis' when Loja().perfil?.dono ?? false => const PerfisPage(),
     _ => null,
   };
   if (tela == null) return null;
   return _Tela(settings: pedido, builder: (_) => Moldura(endereco: pedido.name!, child: tela));
+}
+
+/// No computador, a OS abre ao lado da lista; nos outros, em tela própria. Vale
+/// o tamanho da hora em que abriu, para não perder o que foi digitado depois.
+class _Ordem extends StatefulWidget {
+  final int id;
+
+  const _Ordem(this.id);
+
+  @override
+  State<_Ordem> createState() => _OrdemState();
+}
+
+class _OrdemState extends State<_Ordem> {
+  late final bool _comLista = ehComputador(context);
+
+  @override
+  Widget build(BuildContext context) =>
+      _comLista ? ListaOrdensPage(aberta: widget.id) : DetalhesOsPage(ordemId: widget.id);
 }
 
 /// No computador a tela troca sem animação, para o menu não se mexer.

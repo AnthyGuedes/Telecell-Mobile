@@ -6,13 +6,19 @@ import '../database/app_database.dart';
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import 'enderecos.dart';
+import 'moldura.dart';
 import 'pagamentos_card.dart';
 import 'registros_card.dart';
 
 class DetalhesOsPage extends StatefulWidget {
   final int ordemId;
 
-  const DetalhesOsPage({super.key, required this.ordemId});
+  /// Ao lado da lista, no computador: quem fecha, troca de OS e se atualiza é ela.
+  final VoidCallback? aoFechar;
+  final ValueChanged<int>? aoAbrirOutra;
+  final VoidCallback? aoMudar;
+
+  const DetalhesOsPage({super.key, required this.ordemId, this.aoFechar, this.aoAbrirOutra, this.aoMudar});
 
   @override
   State<DetalhesOsPage> createState() => _DetalhesOsPageState();
@@ -49,9 +55,25 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   final _propValorController = TextEditingController();
   final _propFormKey = GlobalKey<FormState>();
 
+  MolduraState? _moldura;
+  String _servicoSalvo = '';
+  String _valorSalvo = '';
+
+  bool _temAlgoDigitado() =>
+      _servicoController.text != _servicoSalvo ||
+      _propServicoController.text != _servicoSalvo ||
+      _valorController.text != _valorSalvo ||
+      _propValorController.text != _valorSalvo;
+
+  void _fecharTela() {
+    final aoFechar = widget.aoFechar;
+    aoFechar != null ? aoFechar() : Navigator.pop(context, true);
+  }
+
   @override
   void initState() {
     super.initState();
+    _moldura = Moldura.de(context)?..temAlgoDigitado = _temAlgoDigitado;
     _abrir();
     _sinal = Timer.periodic(const Duration(seconds: 20), (_) => _darSinal());
   }
@@ -59,6 +81,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   @override
   void dispose() {
     _sinal?.cancel();
+    // Ao trocar de OS, a próxima já pode ter ocupado este lugar
+    if (_moldura?.temAlgoDigitado == _temAlgoDigitado) _moldura?.temAlgoDigitado = null;
     _soltar();
     _servicoController.dispose();
     _valorController.dispose();
@@ -71,6 +95,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     final servico = ordem.servicoExecutado ?? '';
     final centavos = ordem.valorCentavos;
     final valor = centavos == null ? '' : formatarValor(centavos);
+    _servicoSalvo = servico;
+    _valorSalvo = valor;
     _servicoController.text = servico;
     _valorController.text = valor;
     _propServicoController.text = servico;
@@ -132,7 +158,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       if (detalhes == null) {
         // Dá para apagar esta OS pela lista de outros consertos do aparelho
         _mostrarSnackBar('A Ordem #$id não existe mais.');
-        Navigator.pop(context, true);
+        _fecharTela();
         return;
       }
       setState(() {
@@ -175,6 +201,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     if (!mounted) return;
     setState(() => _gravando = false);
     _mostrarSnackBar(aviso);
+    if (gravou) widget.aoMudar?.call();
   }
 
   Future<void> _verSenha() async {
@@ -348,7 +375,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         await _loja.excluirOrdem(travada);
         if (!mounted) return;
         _mostrarSnackBar('Ordem de serviço excluída com sucesso!');
-        Navigator.pop(context, true); // Retorna sinalizando que foi excluído
+        _fecharTela();
       } on RegraException catch (e) {
         if (!mounted) return;
         _mostrarSnackBar(e.motivo);
@@ -456,7 +483,11 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     if (_item == null) {
       return Scaffold(
         backgroundColor: const Color(0xFFF5F7FA),
-        appBar: AppBar(title: Text('OS #${widget.ordemId}')),
+        appBar: AppBar(
+          title: Text('OS #${widget.ordemId}'),
+          automaticallyImplyLeading: widget.aoFechar == null,
+          actions: [if (widget.aoFechar != null) _buildFechar()],
+        ),
         body: Center(
           child: _carregando
               ? const CircularProgressIndicator()
@@ -494,20 +525,22 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       appBar: AppBar(
         title: Text('${isOrcamento ? 'OC' : 'OS'} #${_item!.ordem.id}', style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: const Color(0xFF1565C0),
+        automaticallyImplyLeading: widget.aoFechar == null,
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_forever),
             color: Colors.white,
             onPressed: _podeMexer ? _confirmarExclusao : null,
             tooltip: 'Excluir serviço',
-          )
+          ),
+          if (widget.aoFechar != null) _buildFechar(),
         ],
       ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
-              child: Column(
+              child: LarguraDeLeitura(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_travada == null) ...[
@@ -557,10 +590,19 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                   RegistrosCard(titulo: 'Quem Fez', registros: _registros),
                   const SizedBox(height: 30),
                 ],
-              ),
+              )),
             ),
     );
   }
+
+  Widget _buildFechar() => IconButton(
+        icon: const Icon(Icons.close),
+        color: Colors.white,
+        tooltip: 'Fechar a OS',
+        onPressed: () async {
+          if (await _moldura?.podeSair() ?? true) _fecharTela();
+        },
+      );
 
   bool get _podeMexer => _travada != null && !_gravando;
 
@@ -929,6 +971,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
+        final aoAbrirOutra = widget.aoAbrirOutra;
+        if (aoAbrirOutra != null) return aoAbrirOutra(ordem.id);
         // A outra tela pode voltar a esta OS, então a trava não fica com as duas
         await _soltar();
         if (!mounted) return;
