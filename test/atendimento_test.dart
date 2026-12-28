@@ -23,7 +23,6 @@ void main() {
 
   test('orçamento só é respondido uma vez', () {
     expect(impedimentoParaResponder(status: 'Pendente'), isNull);
-    expect(impedimentoParaResponder(status: 'Aberta'), isNull);
     expect(impedimentoParaResponder(status: 'Em Manutenção'), contains('já foi respondido'));
   });
 
@@ -33,7 +32,7 @@ void main() {
 
     test('não pula a aprovação do orçamento', () {
       expect(mudar('Orçamento', 'Pendente', 'Em Manutenção'), contains('Aprove ou recuse'));
-      expect(mudar('Orçamento', 'Aberta', 'Aguardando Retirada'), contains('Aprove ou recuse'));
+      expect(mudar('Orçamento', 'Pendente', 'Aguardando Retirada'), contains('Aprove ou recuse'));
       expect(mudar('Orçamento', 'Aguardando Retirada', 'Em Manutenção'), contains('não aprovou'));
     });
 
@@ -53,7 +52,6 @@ void main() {
 
     test('depois da entrega nada muda', () {
       expect(mudar('OS', 'Concluído', 'Em Manutenção'), contains('já foi entregue'));
-      expect(mudar('OS', 'Concluída', 'Em Manutenção'), contains('já foi entregue'));
     });
   });
 

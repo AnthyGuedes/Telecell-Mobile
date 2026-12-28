@@ -66,7 +66,7 @@ SELECT
   ROUND(AVG((CAST(strftime('%s','now') AS INTEGER) - data_entrada) / 86400.0), 1)
     AS dias_medios_em_aberto
 FROM ordens_servico
-WHERE status NOT IN ('Concluído', 'Concluída')
+WHERE status <> 'Concluído'
 GROUP BY status
 ORDER BY dias_medios_em_aberto DESC''',
     ),
@@ -77,12 +77,13 @@ ORDER BY dias_medios_em_aberto DESC''',
         'mais atendido', 'curva abc', 'estoque'],
       sql: '''
 SELECT
-  o.marca_modelo,
+  a.modelo,
   COUNT(DISTINCT o.id)                                 AS volume,
   ROUND(COALESCE(SUM(p.valor_centavos), 0) / 100.0, 2) AS receita
 FROM ordens_servico o
+INNER JOIN aparelhos a ON a.id = o.aparelho_id
 LEFT JOIN pagamentos p ON p.ordem_id = o.id
-GROUP BY o.marca_modelo
+GROUP BY a.modelo
 ORDER BY volume DESC
 LIMIT 10''',
     ),
@@ -97,7 +98,8 @@ SELECT
   COUNT(DISTINCT o.id)                                 AS atendimentos,
   ROUND(COALESCE(SUM(p.valor_centavos), 0) / 100.0, 2) AS total_gasto
 FROM ordens_servico o
-INNER JOIN clientes c ON c.id = o.cliente_id
+INNER JOIN aparelhos a ON a.id = o.aparelho_id
+INNER JOIN clientes c ON c.id = a.cliente_id
 LEFT JOIN pagamentos p ON p.ordem_id = o.id
 GROUP BY c.id, c.nome
 ORDER BY total_gasto DESC
@@ -112,14 +114,14 @@ LIMIT 10''',
 SELECT
   CASE
     WHEN o.tipo_registro = 'OS' THEN 'Aprovado'
-    WHEN o.status IN ('Pendente', 'Aberta') THEN 'Aguardando resposta'
+    WHEN o.status = 'Pendente' THEN 'Aguardando resposta'
     ELSE 'Recusado'
   END AS situacao,
   COUNT(*) AS quantidade,
-  ROUND(SUM(CASE
-    WHEN o.status IN ('Pendente', 'Aberta') THEN COALESCE(o.valor, 0)
-    ELSE COALESCE(a.valor_centavos, 0) / 100.0
-  END), 2) AS valor_orcado
+  ROUND(SUM(COALESCE(CASE
+    WHEN o.status = 'Pendente' THEN o.valor_centavos
+    ELSE a.valor_centavos
+  END, 0)) / 100.0, 2) AS valor_orcado
 FROM ordens_servico o
 LEFT JOIN aprovacoes a ON a.id = (
   SELECT MAX(id) FROM aprovacoes

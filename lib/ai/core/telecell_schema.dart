@@ -16,23 +16,35 @@ CREATE TABLE clientes (
   id       INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   nome     TEXT NOT NULL,
   telefone TEXT NOT NULL,
-  cpf      TEXT NOT NULL
+  cpf      TEXT NOT NULL UNIQUE -- só números
+);
+
+-- a ficha de cada aparelho de um cliente
+CREATE TABLE aparelhos (
+  id            INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  cliente_id    INTEGER NOT NULL REFERENCES clientes (id),
+  modelo        TEXT    NOT NULL, -- 'iPhone 13'
+  cor           TEXT    NOT NULL,
+  armazenamento TEXT    NOT NULL, -- '128GB'
+  imei          TEXT,
+  UNIQUE (cliente_id, imei)
 );
 
 CREATE TABLE ordens_servico (
   id                INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  cliente_id        INTEGER NOT NULL REFERENCES clientes (id),
+  aparelho_id       INTEGER NOT NULL REFERENCES aparelhos (id),
   tipo_registro     TEXT    NOT NULL,           -- 'OS' | 'Orçamento'
   data_entrada      INTEGER NOT NULL,           -- unix epoch em SEGUNDOS
-  marca_modelo      TEXT    NOT NULL,           -- 'iPhone 13 - Azul (128GB)'
-  imei              TEXT    NOT NULL,
   senha_desbloqueio TEXT    NOT NULL,
   check_display     INTEGER NOT NULL DEFAULT 0, -- 1 = ok, 0 = falha
   check_touch       INTEGER NOT NULL DEFAULT 0, -- 1 = ok, 0 = falha
+  deixou_chip       INTEGER NOT NULL DEFAULT 0, -- 1 = deixou na loja
+  deixou_pelicula   INTEGER NOT NULL DEFAULT 0,
+  deixou_capinha    INTEGER NOT NULL DEFAULT 0,
   problema_relatado TEXT    NOT NULL,
   servico_executado TEXT,
-  valor             REAL,                       -- preço em reais
-  status            TEXT    NOT NULL DEFAULT 'Aberta'
+  valor_centavos    INTEGER,                    -- preço, em centavos
+  status            TEXT    NOT NULL
 );
 
 -- cada resposta do cliente a um valor
@@ -67,14 +79,13 @@ REGRAS DE DOMÍNIO (obrigatórias):
    - Para filtrar: data_entrada >= CAST(strftime('%s','now','-30 days') AS INTEGER)
    - NUNCA compare essas colunas diretamente com uma string de data.
 
-2. BOOLEANOS: `check_display`, `check_touch` e `aprovado` são INTEGER 0/1,
+2. BOOLEANOS: `aprovado` e as colunas `check_` e `deixou_` são INTEGER 0/1,
    não TRUE/FALSE.
 
 3. STATUS: valores realmente gravados pelo app são
-   'Aberta', 'Pendente', 'Em Manutenção', 'Aguardando Retirada',
-   'Concluído' e 'Concluída' (o app grava as duas grafias).
-   - Para "finalizadas" use: status IN ('Concluído','Concluída')
-   - Para "em aberto" use:   status NOT IN ('Concluído','Concluída')
+   'Pendente', 'Em Manutenção', 'Aguardando Retirada' e 'Concluído'.
+   - Para "finalizadas" use: status = 'Concluído'
+   - Para "em aberto" use:   status <> 'Concluído'
 
 4. TIPO_REGISTRO: 'OS' ou 'Orçamento' (com cedilha e til).
    - Prefira `tipo_registro = 'OS'` e `tipo_registro <> 'OS'` para evitar
@@ -84,17 +95,17 @@ REGRAS DE DOMÍNIO (obrigatórias):
 
 5. FATURAMENTO é o dinheiro recebido: SUM(valor_centavos) / 100.0 da tabela
    `pagamentos`, pela `data_pagamento`.
-   - NUNCA use `ordens_servico.valor` para faturamento: é só o preço.
-   - `ordens_servico.valor` é REAL e NULLABLE: use COALESCE(valor, 0).
+   - NUNCA use `ordens_servico.valor_centavos` para faturamento: é só o preço,
+     e fica NULL enquanto o orçamento não tem preço.
 
-6. MARCA_MODELO: campo concatenado — 'Modelo - Cor (Armazenamento)'.
-   Não existe coluna `armazenamento_gb`. Para agrupar por família de aparelho
-   use LIKE ou substr, não igualdade exata.
+6. MODELO E CLIENTE não estão em `ordens_servico`. O caminho é:
+   JOIN aparelhos a ON a.id = o.aparelho_id
+   JOIN clientes c ON c.id = a.cliente_id
 
 7. AGREGUE, NÃO LISTE: prefira COUNT/SUM/AVG/GROUP BY a devolver linhas cruas.
 
-8. Só existem quatro tabelas: `clientes`, `ordens_servico`, `aprovacoes` e
-   `pagamentos`.
+8. Só existem cinco tabelas: `clientes`, `aparelhos`, `ordens_servico`,
+   `aprovacoes` e `pagamentos`.
 ''';
 
 /// Prompt de sistema da ETAPA 1 (Text-to-SQL).

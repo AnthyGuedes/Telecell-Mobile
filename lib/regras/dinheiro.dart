@@ -41,6 +41,3 @@ String formatarValor(int centavos) {
 
 /// Escreve centavos do jeito que a loja lê: 125050 vira "R$ 1.250,50".
 String formatarReais(int centavos) => 'R\$ ${formatarValor(centavos)}';
-
-/// Converte a coluna `valor` das ordens, que ainda guarda reais em `double`.
-int centavosDeReais(double reais) => (reais * 100).round();

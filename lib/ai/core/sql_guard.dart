@@ -46,7 +46,7 @@ class SqlGuard {
   SqlGuard._();
 
   static const Set<String> _tabelasPermitidas = {
-    'clientes', 'ordens_servico', 'aprovacoes', 'pagamentos',
+    'clientes', 'aparelhos', 'ordens_servico', 'aprovacoes', 'pagamentos',
   };
 
   /// Palavras que caracterizam escrita, DDL ou fuga do sandbox.

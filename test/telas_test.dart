@@ -44,6 +44,26 @@ void main() {
   Future<void> digitar(WidgetTester tester, String campo, String texto) =>
       tester.enterText(find.widgetWithText(TextFormField, campo), texto);
 
+  /// Grava uma OS, ou um orçamento sem valor, direto no banco.
+  Future<int> gravar(String tipo, {int? centavos, String modelo = 'Modelo X'}) =>
+      db.inserirOrdem(
+        OrdensServicoCompanion(
+          tipoRegistro: Value(tipo),
+          dataEntrada: Value(DateTime(2026, 12, 27)),
+          senhaDesbloqueio: const Value('1234'),
+          deixouChip: const Value(true),
+          problemaRelatado: const Value('Tela quebrada'),
+          valorCentavos: Value(centavos),
+          status: Value(tipo == 'OS' ? 'Em Manutenção' : 'Pendente'),
+        ),
+        aparelho: AparelhosCompanion.insert(
+          clienteId: cliente,
+          modelo: modelo,
+          cor: 'Azul',
+          armazenamento: '64GB',
+        ),
+      );
+
   group('cadastro', () {
     testWidgets('o tipo escolhido não volta sozinho', (tester) async {
       final navegador = await abrirApp(tester);
@@ -77,35 +97,44 @@ void main() {
 
     testWidgets('"1.250" é gravado como mil duzentos e cinquenta', (tester) async {
       await salvarOs(tester, valor: '1.250');
-      final ordem = (await db.listarOrdensPorCliente(cliente)).single;
-      expect(ordem.valor, 1250);
+      final ordem = (await db.listarOrdensComCliente()).single.ordem;
+      expect(ordem.valorCentavos, 125000);
       final aprovacao = await db.ultimaResposta(ordem.id, aprovado: true);
       expect(aprovacao!.valorCentavos, 125000);
+    });
+
+    testWidgets('"Puxar Dados" traz o aparelho inteiro e usa a mesma ficha', (tester) async {
+      await gravar('OS', modelo: 'iPhone SE (2020)');
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/cadastro-os', arguments: 'Orçamento');
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Selecionar Cliente...'));
+      await tocar(tester, find.text('Cliente Teste'));
+      await tocar(tester, find.text('Puxar Dados'));
+      await tester.enterText(find.byType(TextFormField).last, 'Não carrega');
+      await tocar(tester, find.text('Registrar Orçamento'));
+
+      final nova = (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.tipoRegistro == 'Orçamento');
+      expect(nova.nomeAparelho, 'iPhone SE (2020) - Azul (64GB)');
+      expect(nova.ordem.senhaDesbloqueio, '1234');
+      expect((nova.ordem.deixouChip, nova.ordem.deixouCapinha), (true, false));
+      expect(nova.ordem.problemaRelatado, 'Não carrega');
+      expect(await db.select(db.aparelhos).get(), hasLength(1));
     });
 
     testWidgets('valor que não dá para entender não é salvo', (tester) async {
       await salvarOs(tester, valor: '12,3,4');
       expect(find.textContaining('Valor inválido'), findsOneWidget);
-      expect(await db.listarOrdensPorCliente(cliente), isEmpty);
+      expect(await db.listarOrdensComCliente(), isEmpty);
     });
   });
 
   group('lista', () {
     testWidgets('lista, histórico e painel mostram aparelho, CPF e valor', (tester) async {
-      await db.inserirOrdem(OrdensServicoCompanion.insert(
-        clienteId: cliente,
-        tipoRegistro: 'OS',
-        dataEntrada: DateTime(2026, 12, 27),
-        marcaModelo: 'Modelo X - Azul (128GB)',
-        imei: '',
-        senhaDesbloqueio: '1234',
-        problemaRelatado: 'Tela quebrada',
-        valor: const Value(1250),
-        status: const Value('Em Manutenção'),
-      ));
+      await gravar('OS', centavos: 125000);
       void confere({int cpfs = 1}) {
-        expect(find.text('Modelo X - Azul (128GB)'), findsOneWidget);
-        expect(find.text('CPF: 00000000000'), findsNWidgets(cpfs));
+        expect(find.text('Modelo X - Azul (64GB)'), findsOneWidget);
+        expect(find.text('CPF: 000.000.000-00'), findsNWidgets(cpfs));
         expect(find.text('R\$ 1.250,00'), findsOneWidget);
       }
 
@@ -122,7 +151,7 @@ void main() {
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Cliente Teste'));
       confere(cpfs: 2); // o histórico abre por cima da lista de clientes
-      await tocar(tester, find.text('Modelo X - Azul (128GB)'));
+      await tocar(tester, find.text('Modelo X - Azul (64GB)'));
       expect(find.text('Ficha Técnica do Celular'), findsOneWidget);
     });
 
@@ -162,16 +191,7 @@ void main() {
 
     /// Cria um orçamento pendente e abre a tela dele.
     Future<int> abrirOrcamento(WidgetTester tester) async {
-      final id = await db.inserirOrdem(OrdensServicoCompanion.insert(
-        clienteId: cliente,
-        tipoRegistro: 'Orçamento',
-        dataEntrada: DateTime(2026, 12, 27),
-        marcaModelo: 'Modelo X',
-        imei: '',
-        senhaDesbloqueio: '1234',
-        problemaRelatado: 'Tela quebrada',
-        status: const Value('Pendente'),
-      ));
+      final id = await gravar('Orçamento');
       final navegador = await abrirApp(tester);
       navegador.pushNamed('/detalhes-os', arguments: await ler(id));
       await tester.pumpAndSettle();
@@ -206,7 +226,7 @@ void main() {
       await aprovar(tester, valor: '1.250');
       expect(find.text('OS #$id'), findsOneWidget);
       expect((await ler(id)).ordem.status, 'Em Manutenção');
-      expect((await ler(id)).ordem.valor, 1250);
+      expect((await ler(id)).ordem.valorCentavos, 125000);
 
       await pagar(tester, 'Pix', valor: '250');
       expect(find.text('R\$ 1.000,00'), findsOneWidget); // Falta
@@ -217,12 +237,12 @@ void main() {
       expect(find.textContaining('Valor: R\$ 1.400,00\nAprovado antes: R\$ 1.250,00'), findsOneWidget);
       await tocar(tester, find.text('Voltar'));
       expect((await ler(id)).ordem.status, 'Em Manutenção');
-      expect((await ler(id)).ordem.valor, 1250);
+      expect((await ler(id)).ordem.valorCentavos, 125000);
 
       await tocar(tester, find.textContaining('Concluir Reparo'));
       await tocar(tester, find.text('Cliente aprovou'));
       expect((await ler(id)).ordem.status, 'Aguardando Retirada');
-      expect((await ler(id)).ordem.valor, 1400);
+      expect((await ler(id)).ordem.valorCentavos, 140000);
 
       expect(liberado(tester, 'Confirmar Entrega'), isFalse);
       expect(find.textContaining('Faltam R\$ 1.150,00'), findsOneWidget);
@@ -249,7 +269,7 @@ void main() {
       await digitar(tester, 'Valor do Orçamento (R\$)', '700');
       await tocar(tester, find.text('Recusar'));
 
-      expect((await ler(id)).ordem.valor, 0);
+      expect((await ler(id)).ordem.valorCentavos, 0);
       expect(find.text('Valor Orçado (recusado):'), findsOneWidget);
       expect(find.text('R\$ 700,00'), findsOneWidget);
       expect(find.text('Pagamentos'), findsNothing);

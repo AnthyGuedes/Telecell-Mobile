@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
 import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
 
 class ListaOrdensPage extends StatefulWidget {
   const ListaOrdensPage({super.key});
@@ -111,7 +112,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         final query = _buscaOrdemQuery.toLowerCase();
         final matchBusca = query.isEmpty ||
             item.cliente.nome.toLowerCase().contains(query) ||
-            item.cliente.cpf.toLowerCase().contains(query) ||
+            item.cliente.cpf.toLowerCase().contains(normalizarCpf(query)) ||
             item.nomeAparelho.toLowerCase().contains(query) ||
             '#${item.ordem.id}' == query ||
             item.ordem.id.toString() == query;
@@ -119,11 +120,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         // Filtro de Status
         bool matchStatus = true;
         if (_filtroStatus != 'Todos') {
-          if (_filtroStatus == 'Pendente') {
-            matchStatus = item.ordem.status == 'Pendente' || item.ordem.status == 'Aberta';
-          } else {
-            matchStatus = item.ordem.status == _filtroStatus;
-          }
+          matchStatus = item.ordem.status == _filtroStatus;
         }
 
         // Filtro de Tipo (OS ou Orçamento)
@@ -155,7 +152,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         final lower = query.toLowerCase();
         _clientesExibidos = _todosOsClientes.where((c) {
           return c.nome.toLowerCase().contains(lower) ||
-              c.cpf.toLowerCase().contains(lower) ||
+              c.cpf.toLowerCase().contains(normalizarCpf(lower)) ||
               c.telefone.toLowerCase().contains(lower);
         }).toList();
       }
@@ -221,7 +218,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       hintText: '000.000.000-00',
                     ),
                     keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.isEmpty ? 'CPF é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'CPF é obrigatório' : null,
                   ),
                 ],
               ),
@@ -268,7 +265,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
   // Abre janela para editar cliente
   void _mostrarDialogoEditarCliente(Cliente cliente) {
     final nomeController = TextEditingController(text: cliente.nome);
-    final cpfController = TextEditingController(text: cliente.cpf);
+    final cpfController = TextEditingController(text: cliente.cpfFormatado);
     final telefoneController = TextEditingController(text: cliente.telefone);
     final formKey = GlobalKey<FormState>();
 
@@ -307,7 +304,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                     controller: cpfController,
                     decoration: const InputDecoration(labelText: 'CPF', prefixIcon: Icon(Icons.badge)),
                     keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.isEmpty ? 'CPF é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'CPF é obrigatório' : null,
                   ),
                 ],
               ),
@@ -355,7 +352,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
 
   // Deleta o cliente (se não houver ordens vinculadas, ou confirma)
   void _excluirCliente(Cliente cliente) async {
-    final ordens = await _db.listarOrdensPorCliente(cliente.id);
+    final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
     if (!mounted) return;
     if (ordens.isNotEmpty) {
       showDialog(
@@ -461,7 +458,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'CPF: ${cliente.cpf} • Tel: ${cliente.telefone}',
+                              'CPF: ${cliente.cpfFormatado} • Tel: ${cliente.telefone}',
                               style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                             ),
                           ],
@@ -518,14 +515,12 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                             Color statusColor;
                             switch (ordem.status.toLowerCase()) {
                               case 'pendente':
-                              case 'aberta':
                                 statusColor = const Color(0xFFE67E22);
                                 break;
                               case 'em manutenção':
                                 statusColor = const Color(0xFF2980B9);
                                 break;
                                case 'aguardando retirada':
-                              case 'aguardo de retirada':
                                 statusColor = const Color(0xFF8E44AD);
                                 break;
                               case 'concluído':
@@ -550,7 +545,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const SizedBox(height: 4),
-                                    Text('CPF: ${cliente.cpf}', style: const TextStyle(fontSize: 12)),
+                                    Text('CPF: ${cliente.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Entrada: ${ordem.dataEntrada.day.toString().padLeft(2, '0')}/${ordem.dataEntrada.month.toString().padLeft(2, '0')}/${ordem.dataEntrada.year}',
@@ -820,7 +815,6 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     Color statusColor;
     switch (item.ordem.status.toLowerCase()) {
       case 'pendente':
-      case 'aberta':
         statusColor = const Color(0xFFE67E22);
         break;
       case 'em manutenção':
@@ -828,7 +822,6 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         statusColor = const Color(0xFF2980B9);
         break;
       case 'aguardando retirada':
-      case 'aguardo de retirada':
         statusColor = const Color(0xFF8E44AD);
         break;
       case 'concluído':
@@ -923,7 +916,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.cliente.cpf}',
+                        'CPF: ${item.cliente.cpfFormatado}',
                         style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                       ),
                     ],
@@ -1010,7 +1003,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                           children: [
                             const SizedBox(height: 4),
                             Text('Tel: ${cliente.telefone}', style: const TextStyle(fontSize: 12)),
-                            Text('CPF: ${cliente.cpf}', style: const TextStyle(fontSize: 12)),
+                            Text('CPF: ${cliente.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                           ],
                         ),
                         trailing: Row(

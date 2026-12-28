@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../database/app_database.dart';
 import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -65,8 +66,7 @@ class _DashboardPageState extends State<DashboardPage> {
     setState(() {
       _ordensFiltradas = _todasAsOrdens.where((item) {
         final nomeMatch = item.cliente.nome.toLowerCase().contains(lowerQuery);
-        final cpfMatch = item.cliente.cpf.replaceAll(RegExp(r'\D'), '').contains(lowerQuery) || 
-                         item.cliente.cpf.toLowerCase().contains(lowerQuery);
+        final cpfMatch = item.cliente.cpf.toLowerCase().contains(normalizarCpf(lowerQuery));
         final modeloMatch = item.nomeAparelho.toLowerCase().contains(lowerQuery);
         final idMatch = item.ordem.id.toString() == lowerQuery || '#${item.ordem.id}' == lowerQuery;
         
@@ -82,10 +82,10 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     // Contagem de status baseada nos dados atuais
     int total = _todasAsOrdens.length;
-    int pendente = _todasAsOrdens.where((o) => o.ordem.status == 'Pendente' || o.ordem.status == 'Aberta').length;
+    int pendente = _todasAsOrdens.where((o) => o.ordem.status == 'Pendente').length;
     int emManutencao = _todasAsOrdens.where((o) => o.ordem.status == 'Em Manutenção').length;
     int aguardandoRetirada = _todasAsOrdens.where((o) => o.ordem.status == 'Aguardando Retirada').length;
-    int concluido = _todasAsOrdens.where((o) => o.ordem.status == 'Concluído' || o.ordem.status == 'Concluída').length;
+    int concluido = _todasAsOrdens.where((o) => o.ordem.status == 'Concluído').length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -568,7 +568,6 @@ class _DashboardPageState extends State<DashboardPage> {
     Color statusColor;
     switch (item.ordem.status.toLowerCase()) {
       case 'pendente':
-      case 'aberta':
         statusColor = const Color(0xFFE67E22);
         break;
       case 'em manutenção':
@@ -576,7 +575,6 @@ class _DashboardPageState extends State<DashboardPage> {
         statusColor = const Color(0xFF2980B9);
         break;
       case 'aguardando retirada':
-      case 'aguardo de retirada':
         statusColor = const Color(0xFF8E44AD);
         break;
       case 'concluído':
@@ -691,7 +689,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.cliente.cpf}',
+                        'CPF: ${item.cliente.cpfFormatado}',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey[500],

@@ -43,9 +43,4 @@ void main() {
       expect(lerCentavos(formatarReais(centavos)), centavos);
     }
   });
-
-  test('centavosDeReais arredonda a sobra do double', () {
-    expect(centavosDeReais(1.1 + 2.2), 330);
-    expect(centavosDeReais(1250.5), 125050);
-  });
 }

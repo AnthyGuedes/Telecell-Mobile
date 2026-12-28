@@ -327,27 +327,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     );
   }
 
-  bool _parseAcessorio(String text, String acessorio) {
-    final regExp = RegExp(acessorio + r': (Sim|Não)');
-    final match = regExp.firstMatch(text);
-    if (match != null) {
-      return match.group(1) == 'Sim';
-    }
-    return false;
-  }
-
   bool _isPatternPassword(String password) {
     if (password.isEmpty) return false;
     final regExp = RegExp(r'^[0-8](\s*,\s*[0-8])*$');
     return regExp.hasMatch(password);
-  }
-
-  String _limparProblemaTexto(String text) {
-    final idx = text.indexOf('\n\n[Acessórios:');
-    if (idx != -1) {
-      return text.substring(0, idx).trim();
-    }
-    return text;
   }
 
   Widget _buildAccessoryBadge(String label, bool hasIt) {
@@ -404,7 +387,6 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     Color statusColor;
     switch (_item!.ordem.status.toLowerCase()) {
       case 'pendente':
-      case 'aberta':
         statusColor = const Color(0xFFE67E22);
         break;
       case 'em manutenção':
@@ -412,7 +394,6 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         statusColor = const Color(0xFF2980B9);
         break;
       case 'aguardando retirada':
-      case 'aguardo de retirada':
         statusColor = const Color(0xFF8E44AD);
         break;
       case 'concluído':
@@ -483,15 +464,12 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
 
   bool get _mostrarPagamentos =>
       _pagamentos.isNotEmpty ||
-      (StatusOrdem.normalizar(_item!.ordem.status) != StatusOrdem.pendente && _saldo.totalCentavos > 0);
+      (_item!.ordem.status != StatusOrdem.pendente && _saldo.totalCentavos > 0);
 
   Widget _buildStepperVisual() {
     final statusList = ['Pendente', 'Em Manutenção', 'Aguardando Retirada', 'Concluído'];
     final currentStatus = _item!.ordem.status;
-    int currentIndex = statusList.indexOf(currentStatus);
-    
-    // Se por acaso o status for 'Aberta', mapeamos para Pendente
-    if (currentStatus == 'Aberta') currentIndex = 0;
+    final currentIndex = statusList.indexOf(currentStatus);
 
     return Card(
       color: Colors.white,
@@ -578,7 +556,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
                       ),
                       const SizedBox(height: 4),
-                      Text('CPF: ${_item!.cliente.cpf}', style: const TextStyle(fontSize: 12)),
+                      Text('CPF: ${_item!.cliente.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                       Text('Telefone: ${_item!.cliente.telefone}', style: const TextStyle(fontSize: 12)),
                     ],
                   ),
@@ -607,11 +585,6 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   }
 
   Widget _buildTechnicalInfoCard() {
-    final problemaStr = _item!.ordem.problemaRelatado;
-    final hasChip = _parseAcessorio(problemaStr, 'Chip');
-    final hasPelicula = _parseAcessorio(problemaStr, 'Película');
-    final hasCapinha = _parseAcessorio(problemaStr, 'Capinha');
-
     return Card(
       color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -660,7 +633,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             // Marca/Modelo e Data
             _buildDetailRow('Aparelho:', _item!.nomeAparelho, isHighlight: true),
             const SizedBox(height: 8),
-            _buildDetailRow('CPF do Cliente:', _item!.cliente.cpf),
+            _buildDetailRow('CPF do Cliente:', _item!.cliente.cpfFormatado),
             const SizedBox(height: 8),
             _buildDetailRow(
               'Senha de Desbloqueio:', 
@@ -720,11 +693,11 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             const SizedBox(height: 10),
             Row(
               children: [
-                _buildAccessoryBadge('Chip', hasChip),
+                _buildAccessoryBadge('Chip', _item!.ordem.deixouChip),
                 const SizedBox(width: 8),
-                _buildAccessoryBadge('Película', hasPelicula),
+                _buildAccessoryBadge('Película', _item!.ordem.deixouPelicula),
                 const SizedBox(width: 8),
-                _buildAccessoryBadge('Capinha', hasCapinha),
+                _buildAccessoryBadge('Capinha', _item!.ordem.deixouCapinha),
               ],
             ),
             const Divider(height: 24),
@@ -744,7 +717,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                 border: Border.all(color: Colors.grey.withValues(alpha: 0.15)),
               ),
               child: Text(
-                _limparProblemaTexto(_item!.ordem.problemaRelatado),
+                _item!.ordem.problemaRelatado,
                 style: const TextStyle(fontSize: 13, color: Color(0xFF2C3E50), height: 1.3),
               ),
             ),
@@ -827,7 +800,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
 
   Widget _buildStatusActionsCard(Color statusColor) {
     final statusList = ['Pendente', 'Em Manutenção', 'Aguardando Retirada'];
-    final current = _item!.ordem.status == 'Aberta' ? 'Pendente' : _item!.ordem.status;
+    final current = _item!.ordem.status;
 
     // Motivo de cada mudança proibida; vazio quando a mudança é permitida
     final impedimentos = {
@@ -929,7 +902,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   }
 
   Widget _buildFinalizationCard() {
-    final status = StatusOrdem.normalizar(_item!.ordem.status);
+    final status = _item!.ordem.status;
     final valorOrdem = formatarReais(_saldo.totalCentavos);
 
     if (status == 'Concluído') {

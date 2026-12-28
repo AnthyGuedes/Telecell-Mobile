@@ -31,21 +31,28 @@ void main() {
   Future<int> abrir({
     required DateTime entrada,
     String tipo = 'OS',
-    double? valor,
-    String modelo = 'Modelo X',
+    int? centavos,
+    String cor = 'Azul',
+    bool chip = false,
     String status = 'Em Manutenção',
   }) =>
-      db.inserirOrdem(OrdensServicoCompanion.insert(
-        clienteId: cliente,
-        tipoRegistro: tipo,
-        dataEntrada: entrada,
-        marcaModelo: modelo,
-        imei: '',
-        senhaDesbloqueio: '',
-        problemaRelatado: 'Tela quebrada',
-        valor: Value(valor),
-        status: Value(tipo == 'OS' ? status : 'Pendente'),
-      ));
+      db.inserirOrdem(
+        OrdensServicoCompanion(
+          tipoRegistro: Value(tipo),
+          dataEntrada: Value(entrada),
+          senhaDesbloqueio: const Value(''),
+          deixouChip: Value(chip),
+          problemaRelatado: const Value('Tela quebrada'),
+          valorCentavos: Value(centavos),
+          status: Value(tipo == 'OS' ? status : 'Pendente'),
+        ),
+        aparelho: AparelhosCompanion.insert(
+          clienteId: cliente,
+          modelo: 'Modelo X',
+          cor: cor,
+          armazenamento: '128GB',
+        ),
+      );
 
   Future<void> receber(int ordem, int centavos, DateTime quando) =>
       db.into(db.pagamentos).insert(PagamentosCompanion.insert(
@@ -72,13 +79,13 @@ void main() {
   });
 
   test('faturamento usa a data do pagamento e ignora o que não foi pago', () async {
-    final antiga = await abrir(entrada: diasAtras(40), valor: 1000);
+    final antiga = await abrir(entrada: diasAtras(40), centavos: 100000);
     await receber(antiga, 30000, diasAtras(35)); // sinal, fora dos 30 dias
     await receber(antiga, 70000, diasAtras(1));
-    final nova = await abrir(entrada: diasAtras(2), valor: 300);
+    final nova = await abrir(entrada: diasAtras(2), centavos: 30000);
     await receber(nova, 10000, diasAtras(2));
     await receber(nova, 20000, diasAtras(1));
-    await abrir(entrada: diasAtras(1), valor: 500, status: 'Aguardando Retirada');
+    await abrir(entrada: diasAtras(1), centavos: 50000, status: 'Aguardando Retirada');
 
     expect((await consultar('faturamento_30d')).single, {
       'ordens_com_pagamento': 2,
@@ -88,13 +95,13 @@ void main() {
   });
 
   test('dois pagamentos na mesma OS não contam o atendimento duas vezes', () async {
-    final a = await abrir(entrada: diasAtras(3), valor: 300);
+    final a = await abrir(entrada: diasAtras(3), centavos: 30000);
     await receber(a, 10000, diasAtras(2));
     await receber(a, 20000, diasAtras(1));
-    await abrir(entrada: diasAtras(1), valor: 500);
+    await abrir(entrada: diasAtras(1), centavos: 50000, cor: 'Preto');
 
     expect((await consultar('modelos_recorrentes')).single, {
-      'marca_modelo': 'Modelo X',
+      'modelo': 'Modelo X',
       'volume': 2,
       'receita': 300.0,
     });
@@ -106,7 +113,7 @@ void main() {
   });
 
   test('mês da OS e mês do pagamento são contados separados', () async {
-    final id = await abrir(entrada: DateTime(2026, 10, 31, 18), valor: 500);
+    final id = await abrir(entrada: DateTime(2026, 10, 31, 18), centavos: 50000);
     await receber(id, 20000, DateTime(2026, 10, 31, 18, 5));
     await receber(id, 30000, DateTime(2026, 11, 3, 10));
 
@@ -132,7 +139,7 @@ void main() {
     await recusar(reaberto);
     await db.mudarStatus(reaberto, 'Pendente');
     // OS direta no balcão não é orçamento.
-    await abrir(entrada: diasAtras(1), valor: 500);
+    await abrir(entrada: diasAtras(1), centavos: 50000);
 
     final linhas = {
       for (final l in await consultar('conversao_orcamento'))
@@ -142,6 +149,15 @@ void main() {
       'Aprovado': (1, 900.0),
       'Recusado': (2, 1400.0),
       'Aguardando resposta': (1, 700.0),
+    });
+  });
+
+  test('acessório deixado não separa o mesmo defeito', () async {
+    await abrir(entrada: diasAtras(1), chip: true);
+    await abrir(entrada: diasAtras(1));
+    expect((await consultar('problemas_recorrentes')).single, {
+      'problema': 'Tela quebrada',
+      'ocorrencias': 2,
     });
   });
 
@@ -169,7 +185,7 @@ void main() {
     }
 
     final real = await colunas(db);
-    expect(real.keys, containsAll(['clientes', 'ordens_servico', 'aprovacoes', 'pagamentos']));
+    expect(real.keys, containsAll(['clientes', 'aparelhos', 'ordens_servico', 'aprovacoes', 'pagamentos']));
     expect(await colunas(descrito), real);
   });
 }

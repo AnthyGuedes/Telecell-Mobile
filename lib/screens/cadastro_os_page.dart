@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
 import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
 
 class CadastroOsPage extends StatefulWidget {
   const CadastroOsPage({super.key});
@@ -17,7 +18,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   // Controladores do Formulário
   String _tipoRegistro = 'OS'; // 'OS' ou 'Orçamento'
   Cliente? _clienteSelecionado;
-  OrdemDeServico? _ultimaOrdemCliente; // Para auto-preenchimento
+  OrdemComCliente? _ultimaOrdemCliente; // Para auto-preenchimento
   
   final _marcaModeloController = TextEditingController();
   final _corController = TextEditingController();
@@ -70,7 +71,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   // Busca e verifica se o cliente possui ordens anteriores para sugerir auto-preenchimento
   Future<void> _verificarUltimoAparelho(Cliente cliente) async {
     try {
-      final ordens = await _db.listarOrdensPorCliente(cliente.id);
+      final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
       if (ordens.isNotEmpty) {
         setState(() {
           _ultimaOrdemCliente = ordens.first; // A mais recente (ordenada por data decrescente no DB)
@@ -89,42 +90,17 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   void _preencherComUltimoAparelho() {
     if (_ultimaOrdemCliente == null) return;
     
-    final marcaModeloStr = _ultimaOrdemCliente!.marcaModelo;
-    
-    // Parser amigável do modelo: ex "iPhone 13 - Azul (128GB)"
-    String model = marcaModeloStr;
-    String color = '';
-    String storage = '128GB';
-
-    if (marcaModeloStr.contains('(') && marcaModeloStr.contains(')')) {
-      final startIdx = marcaModeloStr.indexOf('(');
-      final endIdx = marcaModeloStr.indexOf(')');
-      storage = marcaModeloStr.substring(startIdx + 1, endIdx);
-      model = marcaModeloStr.substring(0, startIdx).trim();
-    }
-
-    if (model.contains(' - ')) {
-      final parts = model.split(' - ');
-      model = parts[0].trim();
-      color = parts[1].trim();
-    }
-
-    // Parser de acessórios serializados no problemaRelatado
-    final problemaStr = _ultimaOrdemCliente!.problemaRelatado;
-    bool hasChip = _parseAcessorio(problemaStr, 'Chip');
-    bool hasPelicula = _parseAcessorio(problemaStr, 'Película');
-    bool hasCapinha = _parseAcessorio(problemaStr, 'Capinha');
-
+    final OrdemComCliente(:ordem, :aparelho) = _ultimaOrdemCliente!;
     setState(() {
-      _marcaModeloController.text = model;
-      _corController.text = color;
-      _armazenamento = storage;
-      _senhaController.text = _ultimaOrdemCliente!.senhaDesbloqueio;
-      _displayOk = _ultimaOrdemCliente!.checkDisplay;
-      _touchOk = _ultimaOrdemCliente!.checkTouch;
-      _chipOk = hasChip;
-      _peliculaOk = hasPelicula;
-      _capinhaOk = hasCapinha;
+      _marcaModeloController.text = aparelho.modelo;
+      _corController.text = aparelho.cor;
+      _armazenamento = aparelho.armazenamento;
+      _senhaController.text = ordem.senhaDesbloqueio;
+      _displayOk = ordem.checkDisplay;
+      _touchOk = ordem.checkTouch;
+      _chipOk = ordem.deixouChip;
+      _peliculaOk = ordem.deixouPelicula;
+      _capinhaOk = ordem.deixouCapinha;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -133,15 +109,6 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
         backgroundColor: Color(0xFF1565C0),
       ),
     );
-  }
-
-  bool _parseAcessorio(String text, String acessorio) {
-    final regExp = RegExp(acessorio + r': (Sim|Não)');
-    final match = regExp.firstMatch(text);
-    if (match != null) {
-      return match.group(1) == 'Sim';
-    }
-    return false;
   }
 
   // Abre o bottom sheet para selecionar ou cadastrar cliente
@@ -178,35 +145,41 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
     }
 
     if (_formKey.currentState!.validate()) {
-      // Concatena Modelo + Cor + Armazenamento para salvar no banco
-      final modeloFormatado = _marcaModeloController.text.trim();
-      final corFormatada = _corController.text.trim();
-      final marcaModeloCompleto = corFormatada.isNotEmpty 
-          ? '$modeloFormatado - $corFormatada ($_armazenamento)'
-          : '$modeloFormatado ($_armazenamento)';
-      
-      // Serializa os acessórios de forma estruturada no campo de problema relatado
-      final problemaTexto = _problemaController.text.trim();
-      final problemaCompleto = '$problemaTexto\n\n[Acessórios: Chip: ${_chipOk ? 'Sim' : 'Não'}, Película: ${_peliculaOk ? 'Sim' : 'Não'}, Capinha: ${_capinhaOk ? 'Sim' : 'Não'}]';
+      final modelo = _marcaModeloController.text;
+      final cor = arrumarTexto(_corController.text);
+
+      // Com os dados puxados sem mudança, a OS entra na ficha que já existe
+      final ultimo = _ultimaOrdemCliente?.aparelho;
+      final mesmoAparelho = ultimo != null &&
+          chaveModelo(ultimo.modelo) == chaveModelo(modelo) &&
+          ultimo.cor == cor &&
+          ultimo.armazenamento == _armazenamento;
+      final aparelho = mesmoAparelho
+          ? AparelhosCompanion(id: drift.Value(ultimo.id))
+          : AparelhosCompanion.insert(
+              clienteId: _clienteSelecionado!.id,
+              modelo: modelo,
+              cor: cor,
+              armazenamento: _armazenamento,
+            );
 
       final novaOrdem = OrdensServicoCompanion(
-        clienteId: drift.Value(_clienteSelecionado!.id),
         tipoRegistro: drift.Value(_tipoRegistro),
         dataEntrada: drift.Value(DateTime.now()),
-        marcaModelo: drift.Value(marcaModeloCompleto),
-        // Troca do IMEI por CPF do Cliente (salva o CPF na coluna imei do banco de dados)
-        imei: drift.Value(_clienteSelecionado!.cpf),
         senhaDesbloqueio: drift.Value(_senhaController.text.trim()),
         checkDisplay: drift.Value(_displayOk),
         checkTouch: drift.Value(_touchOk),
-        problemaRelatado: drift.Value(problemaCompleto),
+        deixouChip: drift.Value(_chipOk),
+        deixouPelicula: drift.Value(_peliculaOk),
+        deixouCapinha: drift.Value(_capinhaOk),
+        problemaRelatado: drift.Value(_problemaController.text.trim()),
         status: drift.Value(_tipoRegistro == 'OS' ? 'Em Manutenção' : 'Pendente'),
         servicoExecutado: _tipoRegistro == 'OS' ? drift.Value(_servicoPrevistoController.text.trim()) : const drift.Value.absent(),
-        valor: _tipoRegistro == 'OS' ? drift.Value(lerCentavos(_valorPrevistoController.text)! / 100) : const drift.Value.absent(),
+        valorCentavos: _tipoRegistro == 'OS' ? drift.Value(lerCentavos(_valorPrevistoController.text)!) : const drift.Value.absent(),
       );
 
       try {
-        await _db.inserirOrdem(novaOrdem);
+        await _db.inserirOrdem(novaOrdem, aparelho: aparelho);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -408,7 +381,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'CPF: ${_clienteSelecionado!.cpf} • Tel: ${_clienteSelecionado!.telefone}',
+                                  'CPF: ${_clienteSelecionado!.cpfFormatado} • Tel: ${_clienteSelecionado!.telefone}',
                                   style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                                 )
                               ],
@@ -452,7 +425,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _ultimaOrdemCliente!.marcaModelo,
+                  _ultimaOrdemCliente!.nomeAparelho,
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.grey[800],
@@ -581,7 +554,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                       labelText: 'Modelo (ex: iPhone 13)',
                       prefixIcon: Icon(Icons.phone_iphone),
                     ),
-                    validator: (v) => v == null || v.isEmpty ? 'O modelo é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'O modelo é obrigatório' : null,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -593,7 +566,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                       labelText: 'Cor (ex: Azul, Preto)',
                       prefixIcon: Icon(Icons.palette_outlined),
                     ),
-                    validator: (v) => v == null || v.isEmpty ? 'Cor é obrigatória' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Cor é obrigatória' : null,
                   ),
                 ),
               ],
@@ -659,7 +632,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
             ),
             const SizedBox(height: 14),
 
-            // CPF do Cliente (Substituindo o IMEI antigo da OS)
+            // CPF do Cliente
             Container(
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F5F9),
@@ -681,7 +654,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _clienteSelecionado != null ? _clienteSelecionado!.cpf : 'Selecione um cliente para carregar o CPF',
+                          _clienteSelecionado != null ? _clienteSelecionado!.cpfFormatado : 'Selecione um cliente para carregar o CPF',
                           style: TextStyle(
                             fontSize: 14, 
                             fontWeight: FontWeight.bold,
@@ -930,7 +903,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
       setState(() {
         _filtrados = _clientes.where((c) {
           return c.nome.toLowerCase().contains(lower) || 
-                 c.cpf.toLowerCase().contains(lower) || 
+                 c.cpf.toLowerCase().contains(normalizarCpf(lower)) || 
                  c.telefone.toLowerCase().contains(lower);
         }).toList();
       });
@@ -973,7 +946,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                     controller: cpfController,
                     decoration: const InputDecoration(labelText: 'CPF', prefixIcon: Icon(Icons.badge)),
                     keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.isEmpty ? 'CPF é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'CPF é obrigatório' : null,
                   ),
                 ],
               ),
@@ -1116,7 +1089,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                                 child: const Icon(Icons.person, color: Color(0xFF1565C0)),
                               ),
                               title: Text(c.nome, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text('Tel: ${c.telefone} • CPF: ${c.cpf}', style: const TextStyle(fontSize: 12)),
+                              subtitle: Text('Tel: ${c.telefone} • CPF: ${c.cpfFormatado}', style: const TextStyle(fontSize: 12)),
                               onTap: () => widget.onClienteSelecionado(c),
                             ),
                           );

@@ -85,7 +85,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
         }
 
         return ModeloClassificado(
-          marcaModelo: item.marcaModelo,
+          modelo: item.modelo,
           volume: item.volume,
           classe: classe,
           cor: cor,
@@ -283,7 +283,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
                         final model = dataExibida[groupIndex];
                         return BarTooltipItem(
-                          '${model.marcaModelo}\n',
+                          '${model.modelo}\n',
                           const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                           children: [
                             TextSpan(
@@ -303,10 +303,10 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
                         getTitlesWidget: (value, meta) {
                           final index = value.toInt();
                           if (index < 0 || index >= dataExibida.length) return const SizedBox.shrink();
-                          final label = dataExibida[index].marcaModelo;
-                          // Divide a string para pegar o modelo (última palavra ou segunda)
+                          final label = dataExibida[index].modelo;
+                          // Nome longo aparece sem a marca: "Samsung Galaxy A54" vira "Galaxy A54"
                           final parts = label.split(' ');
-                          final displayLabel = parts.length > 1 ? parts.sublist(1).join(' ') : label;
+                          final displayLabel = parts.length > 2 ? parts.sublist(1).join(' ') : label;
 
                           return Padding(
                             padding: const EdgeInsets.only(top: 6.0),
@@ -424,7 +424,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        model.marcaModelo,
+                        model.modelo,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -470,7 +470,7 @@ class _InteligenciaEstoquePageState extends State<InteligenciaEstoquePage> {
 }
 
 class ModeloClassificado {
-  final String marcaModelo;
+  final String modelo;
   final int volume;
   final String classe;
   final Color cor;
@@ -478,7 +478,7 @@ class ModeloClassificado {
   final String descricaoRecomendacao;
 
   ModeloClassificado({
-    required this.marcaModelo,
+    required this.modelo,
     required this.volume,
     required this.classe,
     required this.cor,

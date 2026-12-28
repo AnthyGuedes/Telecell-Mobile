@@ -6,6 +6,7 @@ import 'dart:io';
 
 import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
+import '../regras/identificacao.dart';
 
 part 'app_database.g.dart';
 
@@ -16,7 +17,32 @@ class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nome => text()();
   TextColumn get telefone => text()();
-  TextColumn get cpf => text()();
+
+  // Só números, para o mesmo CPF não entrar duas vezes (ver [normalizarCpf])
+  TextColumn get cpf => text().unique()();
+}
+
+// =============================================================================
+// TABELA: Aparelhos — a ficha de cada aparelho de um cliente. Todos os
+// consertos do mesmo aparelho apontam para ela.
+// =============================================================================
+class Aparelhos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  // Chave estrangeira -> Clientes.id
+  IntColumn get clienteId => integer().references(Clientes, #id)();
+
+  TextColumn get modelo => text()();
+  TextColumn get cor => text()();
+  TextColumn get armazenamento => text()();
+
+  // Opcional. Pode se repetir em outro cliente, porque o aparelho é vendido
+  TextColumn get imei => text().nullable()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {clienteId, imei},
+      ];
 }
 
 // =============================================================================
@@ -26,21 +52,24 @@ class Clientes extends Table {
 class OrdensServico extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  // Chave estrangeira -> Clientes.id
-  IntColumn get clienteId =>
-      integer().references(Clientes, #id)();
+  // Chave estrangeira -> Aparelhos.id. O cliente é o dono do aparelho
+  IntColumn get aparelhoId => integer().references(Aparelhos, #id)();
 
   TextColumn get tipoRegistro => text()();
   DateTimeColumn get dataEntrada => dateTime()();
-  TextColumn get marcaModelo => text()();
-  TextColumn get imei => text()();
   TextColumn get senhaDesbloqueio => text()();
   BoolColumn get checkDisplay => boolean().withDefault(const Constant(false))();
   BoolColumn get checkTouch => boolean().withDefault(const Constant(false))();
+  BoolColumn get deixouChip => boolean().withDefault(const Constant(false))();
+  BoolColumn get deixouPelicula => boolean().withDefault(const Constant(false))();
+  BoolColumn get deixouCapinha => boolean().withDefault(const Constant(false))();
   TextColumn get problemaRelatado => text()();
   TextColumn get servicoExecutado => text().nullable()();
-  RealColumn get valor => real().nullable()();
-  TextColumn get status => text().withDefault(const Constant('Aberta'))();
+
+  // Vazio enquanto o orçamento não tem preço
+  IntColumn get valorCentavos => integer().nullable()();
+
+  TextColumn get status => text()();
 }
 
 // =============================================================================
@@ -81,7 +110,7 @@ class Pagamentos extends Table {
 // =============================================================================
 // CLASSE DO BANCO DE DADOS
 // =============================================================================
-@DriftDatabase(tables: [Clientes, OrdensServico, Aprovacoes, Pagamentos])
+@DriftDatabase(tables: [Clientes, Aparelhos, OrdensServico, Aprovacoes, Pagamentos])
 class AppDatabase extends _$AppDatabase {
   static AppDatabase _instance = AppDatabase._internal();
 
@@ -96,16 +125,10 @@ class AppDatabase extends _$AppDatabase {
   static set atual(AppDatabase banco) => _instance = banco;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 1;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onUpgrade: (migrador, versaoAntiga, _) async {
-          if (versaoAntiga < 2) {
-            await migrador.createTable(aprovacoes);
-            await migrador.createTable(pagamentos);
-          }
-        },
         // O SQLite só confere as chaves estrangeiras quando isto é ligado.
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );
@@ -114,9 +137,13 @@ class AppDatabase extends _$AppDatabase {
   // CLIENTES — CRUD
   // ---------------------------------------------------------------------------
 
-  /// Insere um novo cliente e retorna o ID gerado.
-  Future<int> inserirCliente(ClientesCompanion cliente) =>
-      into(clientes).insert(cliente);
+  /// Insere um novo cliente e retorna o ID gerado. Só existe um por CPF.
+  Future<int> inserirCliente(ClientesCompanion cliente) => transaction(() async {
+        await _exigirCpfLivre(cliente.cpf.value);
+        return into(clientes).insert(
+          cliente.copyWith(cpf: Value(normalizarCpf(cliente.cpf.value))),
+        );
+      });
 
   /// Retorna todos os clientes ordenados por nome.
   Future<List<Cliente>> listarClientes() =>
@@ -128,13 +155,84 @@ class AppDatabase extends _$AppDatabase {
             ..where((t) => t.nome.lower().like('%${nome.toLowerCase()}%')))
           .get();
 
+  /// O cliente com este CPF, escrito com ou sem pontuação.
+  Future<Cliente?> buscarClientePorCpf(String cpf) =>
+      (select(clientes)..where((t) => t.cpf.equals(normalizarCpf(cpf))))
+          .getSingleOrNull();
+
+  Future<void> _exigirCpfLivre(String cpf, {int? donoId}) async {
+    final dono = await buscarClientePorCpf(cpf);
+    if (dono != null && dono.id != donoId) {
+      throw RegraException('Este CPF já é de ${dono.nome}.');
+    }
+  }
+
   /// Atualiza os dados de um cliente existente.
-  Future<bool> atualizarCliente(Cliente cliente) =>
-      update(clientes).replace(cliente);
+  Future<bool> atualizarCliente(Cliente cliente) => transaction(() async {
+        await _exigirCpfLivre(cliente.cpf, donoId: cliente.id);
+        return update(clientes)
+            .replace(cliente.copyWith(cpf: normalizarCpf(cliente.cpf)));
+      });
 
   /// Exclui um cliente por ID.
   Future<int> excluirCliente(int id) =>
       (delete(clientes)..where((t) => t.id.equals(id))).go();
+
+  // ---------------------------------------------------------------------------
+  // APARELHOS
+  // ---------------------------------------------------------------------------
+
+  /// Os modelos que a loja já atendeu, em ordem alfabética.
+  Future<List<String>> listarModelos() {
+    final query = selectOnly(aparelhos, distinct: true)
+      ..addColumns([aparelhos.modelo])
+      ..orderBy([OrderingTerm.asc(aparelhos.modelo.collate(Collate.noCase))]);
+    return query.map((linha) => linha.read(aparelhos.modelo)!).get();
+  }
+
+  /// Retorna o ID da ficha. Modelo, cor e armazenamento de um aparelho que já
+  /// tem ficha não mudam aqui: só o IMEI que faltava é completado.
+  Future<int> _guardarAparelho(AparelhosCompanion aparelho) async {
+    final imei = aparelho.imei.value;
+    if (!aparelho.id.present) {
+      await _exigirImeiLivre(aparelho.clienteId.value, imei);
+      return into(aparelhos).insert(aparelho.copyWith(
+        modelo: Value(await _nomeDoModelo(aparelho.modelo.value)),
+      ));
+    }
+
+    final ficha = await (select(aparelhos)
+          ..where((t) => t.id.equals(aparelho.id.value)))
+        .getSingleOrNull();
+    if (ficha == null) {
+      throw const RegraException('Este aparelho não está mais no cadastro.');
+    }
+    if (imei != null && ficha.imei == null) {
+      await _exigirImeiLivre(ficha.clienteId, imei);
+      await update(aparelhos).replace(ficha.copyWith(imei: Value(imei)));
+    }
+    return ficha.id;
+  }
+
+  /// Maiúscula e espaço não criam outro modelo: vale a primeira escrita.
+  Future<String> _nomeDoModelo(String digitado) async {
+    final chave = chaveModelo(digitado);
+    return (await listarModelos()).firstWhere(
+      (modelo) => chaveModelo(modelo) == chave,
+      orElse: () => arrumarTexto(digitado),
+    );
+  }
+
+  /// Dois aparelhos do mesmo cliente com o mesmo IMEI são um só.
+  Future<void> _exigirImeiLivre(int clienteId, String? imei) async {
+    if (imei == null) return;
+    final outro = await (select(aparelhos)
+          ..where((t) => t.clienteId.equals(clienteId) & t.imei.equals(imei)))
+        .getSingleOrNull();
+    if (outro != null) {
+      throw RegraException('Este IMEI já é do ${outro.nome}, deste cliente.');
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // ORDENS DE SERVIÇO — CRUD
@@ -142,47 +240,62 @@ class AppDatabase extends _$AppDatabase {
 
   /// Insere uma nova OS e retorna o ID gerado.
   ///
+  /// O [aparelho] com ID já tem ficha. Sem ID, a ficha nova entra junto com a
+  /// OS: ou são gravadas as duas, ou nenhuma.
+  ///
   /// Na OS aberta direto no balcão, o valor combinado já conta como aprovado.
-  Future<int> inserirOrdem(OrdensServicoCompanion ordem) =>
+  Future<int> inserirOrdem(
+    OrdensServicoCompanion ordem, {
+    required AparelhosCompanion aparelho,
+  }) =>
       transaction(() async {
-        final id = await into(ordensServico).insert(ordem);
+        final aparelhoId = await _guardarAparelho(aparelho);
+        final id = await into(ordensServico)
+            .insert(ordem.copyWith(aparelhoId: Value(aparelhoId)));
         if (ordem.tipoRegistro.value == TipoRegistro.os) {
           await _guardarResposta(
             id,
             origem: OrigemResposta.balcao,
             aprovado: true,
             servico: ordem.servicoExecutado.value ?? '',
-            valorCentavos: centavosDeReais(ordem.valor.value ?? 0),
+            valorCentavos: ordem.valorCentavos.value ?? 0,
           );
         }
         return id;
       });
 
-  /// Atualiza uma OS existente.
-  Future<bool> atualizarOrdem(OrdensServicoCompanion ordem) =>
-      update(ordensServico).replace(ordem);
-
   /// Exclui uma OS por ID. Com pagamento não pode: o dinheiro já entrou no
-  /// faturamento.
-  Future<int> excluirOrdem(int id) => transaction(() async {
+  /// faturamento. A ficha do aparelho sai junto se esta era a única OS dele.
+  Future<void> excluirOrdem(int id) => transaction(() async {
+        final ordem = await _buscarOrdem(id);
         if ((await listarPagamentos(id)).isNotEmpty) {
           throw const RegraException(
             'Esta OS tem pagamentos e não pode ser apagada.',
           );
         }
         await (delete(aprovacoes)..where((t) => t.ordemId.equals(id))).go();
-        return (delete(ordensServico)..where((t) => t.id.equals(id))).go();
+        await (delete(ordensServico)..where((t) => t.id.equals(id))).go();
+
+        final outra = await (select(ordensServico)
+              ..where((t) => t.aparelhoId.equals(ordem.aparelhoId))
+              ..limit(1))
+            .getSingleOrNull();
+        if (outra == null) {
+          await (delete(aparelhos)..where((t) => t.id.equals(ordem.aparelhoId)))
+              .go();
+        }
       });
 
   // ---------------------------------------------------------------------------
   // ORDENS DE SERVIÇO — QUERIES COM JOIN
   // ---------------------------------------------------------------------------
 
-  /// Retorna as OS com os dados do cliente (JOIN Clientes), da mais nova para
-  /// a mais antiga. Com [clienteId], só as dele.
+  /// Retorna as OS com o aparelho e o cliente (JOIN Aparelhos e Clientes), da
+  /// mais nova para a mais antiga. Com [clienteId], só as dele.
   Future<List<OrdemComCliente>> listarOrdensComCliente({int? clienteId}) async {
     final query = select(ordensServico).join([
-      innerJoin(clientes, clientes.id.equalsExp(ordensServico.clienteId)),
+      innerJoin(aparelhos, aparelhos.id.equalsExp(ordensServico.aparelhoId)),
+      innerJoin(clientes, clientes.id.equalsExp(aparelhos.clienteId)),
     ])
       ..orderBy([OrderingTerm.desc(ordensServico.dataEntrada)]);
     if (clienteId != null) query.where(clientes.id.equals(clienteId));
@@ -191,45 +304,11 @@ class AppDatabase extends _$AppDatabase {
     return rows
         .map((row) => OrdemComCliente(
               ordem: row.readTable(ordensServico),
+              aparelho: row.readTable(aparelhos),
               cliente: row.readTable(clientes),
             ))
         .toList();
   }
-
-  /// Busca OS por nome do cliente ou por status.
-  Future<List<OrdemComCliente>> buscarOrdens({
-    String? nomeCliente,
-    String? status,
-  }) async {
-    final query = select(ordensServico).join([
-      innerJoin(clientes, clientes.id.equalsExp(ordensServico.clienteId)),
-    ]);
-
-    if (nomeCliente != null && nomeCliente.isNotEmpty) {
-      query.where(
-          clientes.nome.lower().like('%${nomeCliente.toLowerCase()}%'));
-    }
-    if (status != null && status.isNotEmpty) {
-      query.where(ordensServico.status.equals(status));
-    }
-
-    query.orderBy([OrderingTerm.desc(ordensServico.dataEntrada)]);
-
-    final rows = await query.get();
-    return rows
-        .map((row) => OrdemComCliente(
-              ordem: row.readTable(ordensServico),
-              cliente: row.readTable(clientes),
-            ))
-        .toList();
-  }
-
-  /// Retorna todas as OS de um cliente específico.
-  Future<List<OrdemDeServico>> listarOrdensPorCliente(int clienteId) =>
-      (select(ordensServico)
-            ..where((t) => t.clienteId.equals(clienteId))
-            ..orderBy([(t) => OrderingTerm.desc(t.dataEntrada)]))
-          .get();
 
   // ---------------------------------------------------------------------------
   // REGRAS DA LOJA — ORÇAMENTO, PAGAMENTO E ENTREGA
@@ -267,7 +346,7 @@ class AppDatabase extends _$AppDatabase {
           ordemId,
           OrdensServicoCompanion(
             servicoExecutado: Value(servico),
-            valor: Value(valorCentavos / 100),
+            valorCentavos: Value(valorCentavos),
           ),
         );
       });
@@ -294,7 +373,7 @@ class AppDatabase extends _$AppDatabase {
             tipoRegistro: const Value(TipoRegistro.os),
             status: const Value(StatusOrdem.emManutencao),
             servicoExecutado: Value(servico),
-            valor: Value(valorCentavos / 100),
+            valorCentavos: Value(valorCentavos),
           ),
         );
       });
@@ -320,7 +399,7 @@ class AppDatabase extends _$AppDatabase {
           OrdensServicoCompanion(
             status: const Value(StatusOrdem.aguardandoRetirada),
             servicoExecutado: Value('Orçamento Recusado: $diagnostico'),
-            valor: const Value(0),
+            valorCentavos: const Value(0),
           ),
         );
       });
@@ -346,7 +425,7 @@ class AppDatabase extends _$AppDatabase {
           OrdensServicoCompanion(
             tipoRegistro: const Value(TipoRegistro.os),
             servicoExecutado: Value(servico),
-            valor: Value(valorCentavos / 100),
+            valorCentavos: Value(valorCentavos),
           ),
         );
       });
@@ -376,7 +455,7 @@ class AppDatabase extends _$AppDatabase {
           OrdensServicoCompanion(
             status: const Value(StatusOrdem.aguardandoRetirada),
             servicoExecutado: Value(servico),
-            valor: Value(valorCentavos / 100),
+            valorCentavos: Value(valorCentavos),
           ),
         );
       });
@@ -394,10 +473,9 @@ class AppDatabase extends _$AppDatabase {
           // Orçamento reaberto volta com o diagnóstico e o valor de antes.
           final recusa = await ultimaResposta(ordemId, aprovado: false);
           if (recusa != null) {
-            final orcado = recusa.valorCentavos;
             mudanca = mudanca.copyWith(
               servicoExecutado: Value(recusa.servico),
-              valor: Value(orcado == null ? null : orcado / 100),
+              valorCentavos: Value(recusa.valorCentavos),
             );
           }
         }
@@ -429,7 +507,7 @@ class AppDatabase extends _$AppDatabase {
   /// Corrige um pagamento errado ou devolvido, enquanto o aparelho está na loja.
   Future<void> excluirPagamento(Pagamento pagamento) => transaction(() async {
         final ordem = await _buscarOrdem(pagamento.ordemId);
-        if (StatusOrdem.normalizar(ordem.status) == StatusOrdem.concluido) {
+        if (ordem.status == StatusOrdem.concluido) {
           throw const RegraException('Este aparelho já foi entregue.');
         }
         await delete(pagamentos).delete(pagamento);
@@ -485,18 +563,21 @@ class AppDatabase extends _$AppDatabase {
   // INTELIGÊNCIA DE ESTOQUE — AGRUPAMENTO
   // ---------------------------------------------------------------------------
 
-  /// Agrupa as OS por modelo e conta as ocorrências de cada um, ordenado decrescentemente.
+  /// Agrupa as OS por modelo e conta as ocorrências de cada um, ordenado
+  /// decrescentemente. Cor e armazenamento não separam o modelo.
   Future<List<ModeloVolume>> obterVolumePorModelo() async {
     final countExpr = ordensServico.id.count();
-    final query = selectOnly(ordensServico)
-      ..addColumns([ordensServico.marcaModelo, countExpr])
-      ..groupBy([ordensServico.marcaModelo])
+    final query = selectOnly(ordensServico).join([
+      innerJoin(aparelhos, aparelhos.id.equalsExp(ordensServico.aparelhoId)),
+    ])
+      ..addColumns([aparelhos.modelo, countExpr])
+      ..groupBy([aparelhos.modelo])
       ..orderBy([OrderingTerm.desc(countExpr)]);
 
     final rows = await query.get();
     return rows.map((row) {
       return ModeloVolume(
-        marcaModelo: row.read(ordensServico.marcaModelo) ?? 'Desconhecido',
+        modelo: row.read(aparelhos.modelo) ?? 'Desconhecido',
         volume: row.read(countExpr) ?? 0,
       );
     }).toList();
@@ -504,28 +585,36 @@ class AppDatabase extends _$AppDatabase {
 }
 
 class ModeloVolume {
-  final String marcaModelo;
+  final String modelo;
   final int volume;
 
-  ModeloVolume({required this.marcaModelo, required this.volume});
+  ModeloVolume({required this.modelo, required this.volume});
 }
 
 // =============================================================================
-// DATA CLASS AUXILIAR — Ordem + Cliente (resultado do JOIN)
+// DATA CLASS AUXILIAR — Ordem + Aparelho + Cliente (resultado do JOIN)
 // =============================================================================
 class OrdemComCliente {
   final OrdemDeServico ordem;
+  final Aparelho aparelho;
   final Cliente cliente;
 
-  OrdemComCliente({required this.ordem, required this.cliente});
+  OrdemComCliente({
+    required this.ordem,
+    required this.aparelho,
+    required this.cliente,
+  });
 
-  /// O aparelho em uma linha: "iPhone 13 - Azul (128GB)".
-  String get nomeAparelho => ordem.marcaModelo;
+  String get nomeAparelho => aparelho.nome;
 }
 
-extension ValorEmCentavos on OrdemDeServico {
-  /// Vazio enquanto o orçamento não tem preço.
-  int? get valorCentavos => valor == null ? null : centavosDeReais(valor!);
+extension NomeDoAparelho on Aparelho {
+  /// O aparelho em uma linha: "iPhone 13 - Azul (128GB)".
+  String get nome => '$modelo - $cor ($armazenamento)';
+}
+
+extension CpfDoCliente on Cliente {
+  String get cpfFormatado => formatarCpf(cpf);
 }
 
 /// Quanto a OS custa e quanto já foi pago.
@@ -541,7 +630,8 @@ SaldoOrdem calcularSaldo(OrdemDeServico ordem, List<Pagamento> pagamentos) =>
 LazyDatabase _abrirConexao() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-    final path = p.join(dir.path, 'gestor_os.db');
+    // O gestor_os.db era o banco do protótipo: não é lido nem apagado.
+    final path = p.join(dir.path, 'telecell.db');
     return NativeDatabase(File(path));
   });
 }

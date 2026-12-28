@@ -26,7 +26,8 @@ void main() {
 
     test('aceita CTE com WITH', () {
       final r = SqlGuard.sanitizar(
-        'WITH t AS (SELECT valor FROM ordens_servico) SELECT SUM(valor) FROM t',
+        'WITH t AS (SELECT valor_centavos FROM ordens_servico) '
+        'SELECT SUM(valor_centavos) FROM t',
       );
       expect(r.sql, contains('WITH'));
     });
@@ -53,11 +54,13 @@ void main() {
       );
     });
 
-    test('aceita as tabelas de aprovações e pagamentos', () {
+    test('aceita as tabelas de aparelhos, aprovações e pagamentos', () {
       expect(
         () => SqlGuard.sanitizar(
           'SELECT SUM(p.valor_centavos) FROM pagamentos p '
-          'JOIN aprovacoes a ON a.ordem_id = p.ordem_id',
+          'JOIN aprovacoes r ON r.ordem_id = p.ordem_id '
+          'JOIN ordens_servico o ON o.id = p.ordem_id '
+          'JOIN aparelhos a ON a.id = o.aparelho_id',
         ),
         returnsNormally,
       );

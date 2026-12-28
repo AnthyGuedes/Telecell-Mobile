@@ -57,7 +57,7 @@ class PagamentosCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entregue = StatusOrdem.normalizar(status) == StatusOrdem.concluido;
+    final entregue = status == StatusOrdem.concluido;
 
     return Card(
       color: Colors.white,

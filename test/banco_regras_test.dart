@@ -4,26 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aoo_clientes/database/app_database.dart';
 import 'package:aoo_clientes/regras/atendimento.dart';
 
-/// Como a versão 1 do app criava o banco.
-const _bancoVersao1 = [
-  'CREATE TABLE "clientes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
-      '"nome" TEXT NOT NULL, "telefone" TEXT NOT NULL, "cpf" TEXT NOT NULL)',
-  'CREATE TABLE "ordens_servico" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
-      '"cliente_id" INTEGER NOT NULL REFERENCES clientes (id), '
-      '"tipo_registro" TEXT NOT NULL, "data_entrada" INTEGER NOT NULL, '
-      '"marca_modelo" TEXT NOT NULL, "imei" TEXT NOT NULL, '
-      '"senha_desbloqueio" TEXT NOT NULL, '
-      '"check_display" INTEGER NOT NULL DEFAULT 0 CHECK ("check_display" IN (0, 1)), '
-      '"check_touch" INTEGER NOT NULL DEFAULT 0 CHECK ("check_touch" IN (0, 1)), '
-      '"problema_relatado" TEXT NOT NULL, "servico_executado" TEXT NULL, '
-      '"valor" REAL NULL, "status" TEXT NOT NULL DEFAULT \'Aberta\')',
-  "INSERT INTO clientes VALUES (1, 'Cliente Teste', '55999990000', '00000000000')",
-  "INSERT INTO ordens_servico VALUES (7, 1, 'OS', 1766800000, 'Modelo X', "
-      "'00000000000', '1234', 1, 1, 'Tela quebrada', 'Troca de tela', 450.5, "
-      "'Em Manutenção')",
-  'PRAGMA user_version = 1',
-];
-
 void main() {
   late AppDatabase db;
   late int cliente;
@@ -42,22 +22,46 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<int> abrir(String tipo, {double? valor, String? servico}) =>
-      db.inserirOrdem(OrdensServicoCompanion.insert(
-        clienteId: cliente,
-        tipoRegistro: tipo,
-        dataEntrada: DateTime.now(),
-        marcaModelo: 'Modelo X',
-        imei: '',
-        senhaDesbloqueio: '',
-        problemaRelatado: 'Tela quebrada',
-        valor: Value(valor),
-        servicoExecutado: Value(servico),
-        status: Value(tipo == 'OS' ? 'Em Manutenção' : 'Pendente'),
-      ));
+  /// Um aparelho que ainda não tem ficha.
+  AparelhosCompanion novo({
+    int? dono,
+    String modelo = 'Modelo X',
+    String cor = 'Azul',
+    String? imei,
+  }) =>
+      AparelhosCompanion.insert(
+        clienteId: dono ?? cliente,
+        modelo: modelo,
+        cor: cor,
+        armazenamento: '128GB',
+        imei: Value(imei),
+      );
 
-  Future<OrdemDeServico> ler(int id) async =>
-      (await db.listarOrdensPorCliente(cliente)).firstWhere((o) => o.id == id);
+  Future<int> abrir(
+    String tipo, {
+    int? centavos,
+    String? servico,
+    AparelhosCompanion? aparelho,
+  }) =>
+      db.inserirOrdem(
+        OrdensServicoCompanion(
+          tipoRegistro: Value(tipo),
+          dataEntrada: Value(DateTime.now()),
+          senhaDesbloqueio: const Value(''),
+          problemaRelatado: const Value('Tela quebrada'),
+          valorCentavos: Value(centavos),
+          servicoExecutado: Value(servico),
+          status: Value(tipo == 'OS' ? 'Em Manutenção' : 'Pendente'),
+        ),
+        aparelho: aparelho ?? novo(),
+      );
+
+  Future<OrdemComCliente> lerTudo(int id) async =>
+      (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.id == id);
+
+  Future<OrdemDeServico> ler(int id) async => (await lerTudo(id)).ordem;
+
+  Future<List<Aparelho>> fichas() => db.select(db.aparelhos).get();
 
   Future<List<Aprovacao>> respostas(int id) =>
       (db.select(db.aprovacoes)..where((t) => t.ordemId.equals(id))).get();
@@ -71,30 +75,123 @@ void main() {
   Matcher barrado(String motivo) => throwsA(isA<RegraException>()
       .having((e) => e.motivo, 'motivo', contains(motivo)));
 
-  test('banco da versão 1 abre com os dados e segue até a entrega', () async {
-    final antigo = AppDatabase.comConexao(NativeDatabase.memory(
-      setup: (banco) => _bancoVersao1.forEach(banco.execute),
-    ));
-    addTearDown(antigo.close);
+  group('cliente', () {
+    ClientesCompanion outro(String cpf) => ClientesCompanion.insert(
+        nome: 'Outra Pessoa', telefone: '55999990001', cpf: cpf);
 
-    final ordem = (await antigo.listarOrdensComCliente()).single;
-    expect(ordem.cliente.nome, 'Cliente Teste');
-    expect(ordem.ordem.id, 7);
-    expect(ordem.ordem.valor, 450.5);
+    test('só existe um cadastro por CPF, com ou sem pontuação', () async {
+      await expectLater(
+        db.inserirCliente(outro('000.000.000-00')),
+        barrado('Este CPF já é de Cliente Teste.'),
+      );
+      expect((await db.buscarClientePorCpf('000.000.000-00'))!.id, cliente);
+      expect(await db.buscarClientePorCpf('11111111111'), isNull);
+      expect(await db.listarClientes(), hasLength(1));
+    });
 
-    // A OS antiga não tem aprovação guardada, então cobrar pede o registro.
-    Future<void> concluir() =>
-        antigo.concluirReparo(7, servico: 'Troca de tela', valorCentavos: 45050);
-    await expectLater(concluir(), barrado('registre a nova aprovação'));
-    await antigo.aprovarNovoValor(7, servico: 'Troca de tela', valorCentavos: 45050);
-    await concluir();
-    await antigo.registrarPagamento(7, valorCentavos: 45050, forma: FormaPagamento.pix);
-    await antigo.entregarAparelho(7);
-    expect((await antigo.listarOrdensComCliente()).single.ordem.status, 'Concluído');
+    test('o próprio banco recusa o CPF repetido', () async {
+      await expectLater(db.into(db.clientes).insert(outro('00000000000')), throwsA(anything));
+    });
+
+    test('a correção do cadastro não pode usar o CPF de outro', () async {
+      final id = await db.inserirCliente(outro('11111111111'));
+      Future<Cliente> cadastro() async =>
+          (await db.listarClientes()).firstWhere((c) => c.id == id);
+
+      await expectLater(
+        db.atualizarCliente((await cadastro()).copyWith(cpf: '00000000000')),
+        barrado('já é de Cliente Teste'),
+      );
+      await db.atualizarCliente(
+        (await cadastro()).copyWith(nome: 'Nome Certo', cpf: '111.111.111-11'),
+      );
+      expect((await cadastro()).nome, 'Nome Certo');
+      expect((await cadastro()).cpf, '11111111111');
+      expect((await cadastro()).cpfFormatado, '111.111.111-11');
+    });
+  });
+
+  group('aparelho', () {
+    test('a ficha nova entra com a OS, e o próximo conserto usa a mesma', () async {
+      final primeira = await lerTudo(await abrir('Orçamento'));
+      expect(primeira.nomeAparelho, 'Modelo X - Azul (128GB)');
+      expect(primeira.cliente.nome, 'Cliente Teste');
+
+      final ficha = AparelhosCompanion(id: Value(primeira.aparelho.id));
+      final segunda = await lerTudo(await abrir('Orçamento', aparelho: ficha));
+      expect(segunda.aparelho, primeira.aparelho);
+      expect(await fichas(), hasLength(1));
+    });
+
+    test('se a OS não puder ser gravada, a ficha também não fica', () async {
+      const semDados = OrdensServicoCompanion(tipoRegistro: Value('OS'));
+      await expectLater(db.inserirOrdem(semDados, aparelho: novo()), throwsA(anything));
+      expect(await fichas(), isEmpty);
+    });
+
+    test('modelo e cor da ficha não mudam; o IMEI que faltava entra uma vez', () async {
+      final id = (await lerTudo(await abrir('Orçamento'))).aparelho.id;
+      Future<void> deNovo(String imei) => abrir(
+            'Orçamento',
+            aparelho: novo(modelo: 'Outro', cor: 'Verde', imei: imei).copyWith(id: Value(id)),
+          );
+
+      await deNovo('000000000000001');
+      await deNovo('000000000000002');
+      final ficha = (await fichas()).single;
+      expect(ficha.nome, 'Modelo X - Azul (128GB)');
+      expect(ficha.imei, '000000000000001');
+    });
+
+    test('IMEI repetido é barrado no mesmo cliente e aceito em outro', () async {
+      await abrir('Orçamento', aparelho: novo(imei: '000000000000001'));
+      await expectLater(
+        abrir('Orçamento', aparelho: novo(cor: 'Preto', imei: '000000000000001')),
+        barrado('Este IMEI já é do Modelo X - Azul (128GB)'),
+      );
+      expect(await fichas(), hasLength(1));
+
+      // Completar outra ficha com o mesmo IMEI também não pode.
+      final semImei = (await lerTudo(await abrir('Orçamento', aparelho: novo(cor: 'Preto')))).aparelho;
+      await expectLater(
+        abrir('Orçamento', aparelho: semImei.toCompanion(true).copyWith(imei: const Value('000000000000001'))),
+        barrado('Este IMEI já é do'),
+      );
+
+      final comprador = await db.inserirCliente(ClientesCompanion.insert(
+          nome: 'Comprador', telefone: '55999990002', cpf: '22222222222'));
+      await abrir('Orçamento', aparelho: novo(dono: comprador, imei: '000000000000001'));
+      expect(await fichas(), hasLength(3));
+    });
+
+    test('maiúscula e espaço não criam outro modelo', () async {
+      await abrir('Orçamento', aparelho: novo(modelo: ' iPhone  13 '));
+      await abrir('Orçamento', aparelho: novo(modelo: 'iphone13', cor: 'Preto'));
+      await abrir('Orçamento', aparelho: novo(modelo: 'IPHONE 13 PRO'));
+      await abrir('Orçamento', aparelho: novo(modelo: 'galaxy A54'));
+
+      expect(await db.listarModelos(), ['galaxy A54', 'iPhone 13', 'IPHONE 13 PRO']);
+      final maisAtendido = (await db.obterVolumePorModelo()).first;
+      expect((maisAtendido.modelo, maisAtendido.volume), ('iPhone 13', 2));
+    });
+
+    test('a ficha sai com a única OS dela, e fica se houver outra', () async {
+      final primeira = await abrir('Orçamento');
+      final ficha = AparelhosCompanion(id: Value((await lerTudo(primeira)).aparelho.id));
+      final segunda = await abrir('Orçamento', aparelho: ficha);
+
+      await db.excluirOrdem(primeira);
+      expect(await fichas(), hasLength(1));
+      await db.excluirOrdem(segunda);
+      expect(await fichas(), isEmpty);
+
+      // Quem ainda está com a ficha apagada na tela recebe um aviso claro.
+      await expectLater(abrir('Orçamento', aparelho: ficha), barrado('não está mais no cadastro'));
+    });
   });
 
   test('OS aberta no balcão já nasce com o valor combinado aprovado', () async {
-    final id = await abrir('OS', valor: 350, servico: 'Troca de bateria');
+    final id = await abrir('OS', centavos: 35000, servico: 'Troca de bateria');
     final resposta = (await respostas(id)).single;
     expect(resposta.origem, OrigemResposta.balcao);
     expect(resposta.aprovado, isTrue);
@@ -111,7 +208,7 @@ void main() {
       expect(ordem.tipoRegistro, 'OS');
       expect(ordem.status, 'Em Manutenção');
       expect(ordem.servicoExecutado, 'Troca de tela');
-      expect(ordem.valor, 900);
+      expect(ordem.valorCentavos, 90000);
       final resposta = (await respostas(id)).single;
       expect(resposta.valorCentavos, 90000);
       expect(resposta.servico, 'Troca de tela');
@@ -128,7 +225,7 @@ void main() {
         db.aprovarOrcamento(id, servico: 'Tela', valorCentavos: 100),
         barrado('já foi respondido'),
       );
-      expect((await ler(id)).valor, 900);
+      expect((await ler(id)).valorCentavos, 90000);
       expect(await respostas(id), hasLength(1));
     });
   });
@@ -141,7 +238,7 @@ void main() {
       final ordem = await ler(id);
       expect(ordem.status, 'Pendente');
       expect(ordem.servicoExecutado, 'Troca de tela');
-      expect(ordem.valor, 900);
+      expect(ordem.valorCentavos, 90000);
       expect(await respostas(id), isEmpty);
     });
 
@@ -151,7 +248,7 @@ void main() {
         db.salvarProposta(id, servico: 'Tela', valorCentavos: 150000),
         barrado('já foi respondido'),
       );
-      expect((await ler(id)).valor, 900);
+      expect((await ler(id)).valorCentavos, 90000);
     });
   });
 
@@ -160,7 +257,7 @@ void main() {
       final id = await abrir('Orçamento');
       await db.recusarOrcamento(id, diagnostico: 'Placa', valorCentavos: 70000);
 
-      expect((await ler(id)).valor, 0);
+      expect((await ler(id)).valorCentavos, 0);
       final resposta = (await respostas(id)).single;
       expect(resposta.aprovado, isFalse);
       expect(resposta.valorCentavos, 70000);
@@ -177,7 +274,7 @@ void main() {
       final ordem = await ler(id);
       expect(ordem.status, 'Pendente');
       expect(ordem.servicoExecutado, 'Placa');
-      expect(ordem.valor, 700);
+      expect(ordem.valorCentavos, 70000);
     });
   });
 
@@ -189,11 +286,11 @@ void main() {
 
       await expectLater(concluir(), barrado('O cliente aprovou R\$ 900,00.'));
       expect((await ler(id)).status, 'Em Manutenção');
-      expect((await ler(id)).valor, 900);
+      expect((await ler(id)).valorCentavos, 90000);
 
       await db.aprovarNovoValor(id, servico: 'Tela e bateria', valorCentavos: 110000);
       await concluir();
-      expect((await ler(id)).valor, 1100);
+      expect((await ler(id)).valorCentavos, 110000);
       expect(
         (await respostas(id)).map((r) => r.valorCentavos),
         [90000, 110000],
@@ -203,7 +300,7 @@ void main() {
     test('desconto passa direto', () async {
       final id = await orcamentoAprovado(90000);
       await db.concluirReparo(id, servico: 'Tela', valorCentavos: 80000);
-      expect((await ler(id)).valor, 800);
+      expect((await ler(id)).valorCentavos, 80000);
       expect((await respostas(id)).single.valorCentavos, 90000);
     });
   });
@@ -256,7 +353,7 @@ void main() {
 
       await db.excluirPagamento((await db.listarPagamentos(id)).single);
       await db.excluirOrdem(id);
-      expect(await db.listarOrdensPorCliente(cliente), isEmpty);
+      expect(await db.listarOrdensComCliente(), isEmpty);
       expect(await respostas(id), isEmpty);
       await expectLater(db.entregarAparelho(id), barrado('não existe mais'));
     });

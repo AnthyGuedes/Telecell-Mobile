@@ -17,13 +17,6 @@ abstract final class StatusOrdem {
   static const emManutencao = 'Em Manutenção';
   static const aguardandoRetirada = 'Aguardando Retirada';
   static const concluido = 'Concluído';
-
-  /// Registros antigos usam "Aberta" e "Concluída" para os mesmos estados.
-  static String normalizar(String status) => switch (status) {
-        'Aberta' => pendente,
-        'Concluída' => concluido,
-        _ => status,
-      };
 }
 
 enum FormaPagamento {
@@ -83,7 +76,7 @@ bool precisaNovaAprovacao({
 
 /// Aprovar ou recusar só vale para orçamento que ainda espera resposta.
 String? impedimentoParaResponder({required String status}) =>
-    StatusOrdem.normalizar(status) == StatusOrdem.pendente
+    status == StatusOrdem.pendente
         ? null
         : 'Este orçamento já foi respondido.';
 
@@ -98,9 +91,8 @@ String? impedimentoParaMudarStatus({
   required String atual,
   required String novo,
 }) {
-  final de = StatusOrdem.normalizar(atual);
-  if (de == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
-  if (de == StatusOrdem.pendente) {
+  if (atual == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
+  if (atual == StatusOrdem.pendente) {
     return 'Aprove ou recuse o orçamento para mudar o status.';
   }
   if (novo == StatusOrdem.concluido) {
@@ -120,9 +112,8 @@ String? impedimentoParaPagar({
   required int valorCentavos,
   required SaldoOrdem saldo,
 }) {
-  final atual = StatusOrdem.normalizar(status);
-  if (atual == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
-  if (atual == StatusOrdem.pendente) {
+  if (status == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
+  if (status == StatusOrdem.pendente) {
     return 'O cliente ainda não aprovou este orçamento.';
   }
   if (valorCentavos <= 0) return 'Informe um valor maior que zero.';
@@ -138,9 +129,8 @@ String? impedimentoParaEntregar({
   required String status,
   required SaldoOrdem saldo,
 }) {
-  final atual = StatusOrdem.normalizar(status);
-  if (atual == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
-  if (atual != StatusOrdem.aguardandoRetirada) {
+  if (status == StatusOrdem.concluido) return 'Este aparelho já foi entregue.';
+  if (status != StatusOrdem.aguardandoRetirada) {
     return 'O aparelho ainda não está pronto para retirada.';
   }
   if (saldo.faltaCentavos > 0) {
