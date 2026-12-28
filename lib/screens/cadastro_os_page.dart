@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
 
@@ -18,11 +19,21 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   // Controladores do Formulário
   String _tipoRegistro = 'OS'; // 'OS' ou 'Orçamento'
   Cliente? _clienteSelecionado;
-  OrdemComCliente? _ultimaOrdemCliente; // Para auto-preenchimento
-  
-  final _marcaModeloController = TextEditingController();
+
+  // A última OS de cada aparelho do cliente, da mais nova para a mais antiga
+  List<OrdemComCliente> _aparelhosDoCliente = [];
+  OrdemComCliente? _aparelhoEscolhido; // Vazio quando o aparelho é novo
+  bool _outroAparelho = false;
+
+  bool get _faltaEscolher =>
+      _aparelhosDoCliente.isNotEmpty && _aparelhoEscolhido == null && !_outroAparelho;
+
+  // Dados de um aparelho novo
+  String _modelo = '';
   final _corController = TextEditingController();
   String _armazenamento = '128GB';
+  final _imeiController = TextEditingController();
+
   final _senhaController = TextEditingController();
   final _problemaController = TextEditingController();
 
@@ -59,8 +70,8 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   @override
   void dispose() {
-    _marcaModeloController.dispose();
     _corController.dispose();
+    _imeiController.dispose();
     _senhaController.dispose();
     _problemaController.dispose();
     _servicoPrevistoController.dispose();
@@ -68,33 +79,29 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
     super.dispose();
   }
 
-  // Busca e verifica se o cliente possui ordens anteriores para sugerir auto-preenchimento
-  Future<void> _verificarUltimoAparelho(Cliente cliente) async {
+  Future<void> _carregarAparelhos(Cliente cliente) async {
     try {
       final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
-      if (ordens.isNotEmpty) {
-        setState(() {
-          _ultimaOrdemCliente = ordens.first; // A mais recente (ordenada por data decrescente no DB)
-        });
-      } else {
-        setState(() {
-          _ultimaOrdemCliente = null;
-        });
-      }
+      if (!mounted || _clienteSelecionado != cliente) return;
+      final vistos = <int>{};
+      setState(() {
+        _aparelhosDoCliente = ordens.where((o) => vistos.add(o.aparelho.id)).toList();
+      });
     } catch (e) {
-      debugPrint('Erro ao verificar último aparelho: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao buscar os aparelhos do cliente: $e')),
+      );
     }
   }
 
-  // Preenche automaticamente os campos com base na última OS do cliente
-  void _preencherComUltimoAparelho() {
-    if (_ultimaOrdemCliente == null) return;
-    
-    final OrdemComCliente(:ordem, :aparelho) = _ultimaOrdemCliente!;
+  // Um aparelho que já veio traz a senha e os acessórios da última OS dele
+  void _escolherAparelho(OrdemComCliente ultima) {
+    final ordem = ultima.ordem;
     setState(() {
-      _marcaModeloController.text = aparelho.modelo;
-      _corController.text = aparelho.cor;
-      _armazenamento = aparelho.armazenamento;
+      _aparelhoEscolhido = ultima;
+      _outroAparelho = false;
+      _imeiController.clear();
       _senhaController.text = ordem.senhaDesbloqueio;
       _displayOk = ordem.checkDisplay;
       _touchOk = ordem.checkTouch;
@@ -102,13 +109,24 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
       _peliculaOk = ordem.deixouPelicula;
       _capinhaOk = ordem.deixouCapinha;
     });
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Dados do último aparelho importados com sucesso!'),
-        backgroundColor: Color(0xFF1565C0),
-      ),
-    );
+  // O que veio de um aparelho não pode ficar para o próximo
+  void _desfazerEscolha() {
+    if (_aparelhoEscolhido == null) return;
+    _aparelhoEscolhido = null;
+    _imeiController.clear();
+    _senhaController.clear();
+    _displayOk = _touchOk = true;
+    _chipOk = _peliculaOk = _capinhaOk = false;
+  }
+
+  // Modelos já usados que combinam com o que está sendo digitado
+  Future<Iterable<String>> _sugerirModelos(TextEditingValue digitado) async {
+    final chave = chaveModelo(digitado.text);
+    if (chave.isEmpty) return const [];
+    return (await _db.listarModelos())
+        .where((modelo) => modelo != digitado.text && chaveModelo(modelo).contains(chave));
   }
 
   // Abre o bottom sheet para selecionar ou cadastrar cliente
@@ -123,9 +141,11 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
           onClienteSelecionado: (cliente) {
             setState(() {
               _clienteSelecionado = cliente;
-              _ultimaOrdemCliente = null; // limpa anterior para buscar nova
+              _aparelhosDoCliente = [];
+              _outroAparelho = false;
+              _desfazerEscolha();
             });
-            _verificarUltimoAparelho(cliente);
+            _carregarAparelhos(cliente);
             Navigator.pop(context);
           },
         );
@@ -144,23 +164,27 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
       return;
     }
 
-    if (_formKey.currentState!.validate()) {
-      final modelo = _marcaModeloController.text;
-      final cor = arrumarTexto(_corController.text);
+    if (_faltaEscolher) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Escolha o aparelho ou toque em "Outro aparelho".'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
 
-      // Com os dados puxados sem mudança, a OS entra na ficha que já existe
-      final ultimo = _ultimaOrdemCliente?.aparelho;
-      final mesmoAparelho = ultimo != null &&
-          chaveModelo(ultimo.modelo) == chaveModelo(modelo) &&
-          ultimo.cor == cor &&
-          ultimo.armazenamento == _armazenamento;
-      final aparelho = mesmoAparelho
-          ? AparelhosCompanion(id: drift.Value(ultimo.id))
+    if (_formKey.currentState!.validate()) {
+      final ficha = _aparelhoEscolhido?.aparelho;
+      final imei = drift.Value(lerImei(_imeiController.text));
+      final aparelho = ficha != null
+          ? AparelhosCompanion(id: drift.Value(ficha.id), imei: imei)
           : AparelhosCompanion.insert(
               clienteId: _clienteSelecionado!.id,
-              modelo: modelo,
-              cor: cor,
+              modelo: _modelo,
+              cor: arrumarTexto(_corController.text),
               armazenamento: _armazenamento,
+              imei: imei,
             );
 
       final novaOrdem = OrdensServicoCompanion(
@@ -188,6 +212,9 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
           ),
         );
         Navigator.pop(context, true); // Retorna com sinal de sucesso
+      } on RegraException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.motivo)));
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -223,17 +250,19 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
                 // Seleção de Cliente
                 _buildClienteSelectorSection(),
                 
-                // Banner Inteligente de Auto-preenchimento
-                if (_ultimaOrdemCliente != null) ...[
-                  const SizedBox(height: 12),
-                  _buildAutoFillBanner(),
+                // Aparelhos que este cliente já trouxe
+                if (_aparelhosDoCliente.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _buildEscolhaDoAparelho(),
                 ],
                 
                 const SizedBox(height: 16),
 
                 // Ficha Técnica do Aparelho (Marca, Cor, Senha, CPF do Cliente)
-                _buildTechnicalSpecsSection(),
-                const SizedBox(height: 16),
+                if (!_faltaEscolher) ...[
+                  _buildTechnicalSpecsSection(),
+                  const SizedBox(height: 16),
+                ],
 
                 // Detalhamento de Serviço contratado direto (Apenas para OS)
                 if (_tipoRegistro == 'OS') ...[
@@ -398,58 +427,64 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
     );
   }
 
-  Widget _buildAutoFillBanner() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF81C784), width: 1),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          const Icon(Icons.history, color: Color(0xFF2E7D32), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildEscolhaDoAparelho() {
+    return Card(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
               children: [
-                const Text(
-                  'Aparelho Anterior Registrado',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2E7D32),
-                  ),
-                ),
-                const SizedBox(height: 2),
+                Icon(Icons.history, color: Color(0xFF1565C0)),
+                SizedBox(width: 8),
                 Text(
-                  _ultimaOrdemCliente!.nomeAparelho,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[800],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'Qual Aparelho?',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
                 ),
               ],
             ),
-          ),
-          ElevatedButton(
-            onPressed: _preencherComUltimoAparelho,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2E7D32),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-              visualDensity: VisualDensity.compact,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            const SizedBox(height: 8),
+            for (final ultima in _aparelhosDoCliente)
+              _buildOpcaoDeAparelho(
+                titulo: ultima.nomeAparelho,
+                detalhe: 'Última entrada: ${ultima.ordem.dataCurta} • ${ultima.ordem.problemaRelatado}',
+                escolhido: _aparelhoEscolhido?.aparelho.id == ultima.aparelho.id,
+                aoTocar: () => _escolherAparelho(ultima),
+              ),
+            _buildOpcaoDeAparelho(
+              titulo: 'Outro aparelho',
+              escolhido: _outroAparelho,
+              aoTocar: () => setState(() {
+                _desfazerEscolha();
+                _outroAparelho = true;
+              }),
             ),
-            child: const Text('Puxar Dados', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildOpcaoDeAparelho({
+    required String titulo,
+    String? detalhe,
+    required bool escolhido,
+    required VoidCallback aoTocar,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      selected: escolhido,
+      leading: Icon(escolhido ? Icons.radio_button_checked : Icons.radio_button_off),
+      title: Text(titulo, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      subtitle: detalhe == null
+          ? null
+          : Text(detalhe, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+      onTap: aoTocar,
     );
   }
 
@@ -520,6 +555,7 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
 
   Widget _buildTechnicalSpecsSection() {
     final armOptions = ['32GB', '64GB', '128GB', '256GB', '512GB', '1TB', 'N/A'];
+    final ficha = _aparelhoEscolhido?.aparelho;
 
     return Card(
       color: Colors.white,
@@ -542,19 +578,36 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
             ),
             const SizedBox(height: 16),
             
-            // Marca/Modelo e Cor na mesma linha
-            Row(
+            // Quem já tem ficha não muda de modelo aqui. No aparelho novo,
+            // Marca/Modelo e Cor ficam na mesma linha
+            if (ficha != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.phone_iphone, color: Color(0xFF1565C0)),
+                title: Text(ficha.nome, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                subtitle: ficha.imei == null ? null : Text('IMEI: ${ficha.imei}'),
+              )
+            else Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   flex: 3,
-                  child: TextFormField(
-                    controller: _marcaModeloController,
-                    decoration: const InputDecoration(
-                      labelText: 'Modelo (ex: iPhone 13)',
-                      prefixIcon: Icon(Icons.phone_iphone),
+                  child: Autocomplete<String>(
+                    initialValue: TextEditingValue(text: _modelo),
+                    optionsBuilder: _sugerirModelos,
+                    onSelected: (modelo) => _modelo = modelo,
+                    // A tecla Enter não escolhe a sugestão: ela trocaria um
+                    // "iPhone 13" digitado por "iPhone 13 Pro".
+                    fieldViewBuilder: (context, controller, foco, _) => TextFormField(
+                      controller: controller,
+                      focusNode: foco,
+                      onChanged: (v) => _modelo = v,
+                      decoration: const InputDecoration(
+                        labelText: 'Modelo (ex: iPhone 13)',
+                        prefixIcon: Icon(Icons.phone_iphone),
+                      ),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'O modelo é obrigatório' : null,
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'O modelo é obrigatório' : null,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -577,30 +630,32 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<String>(
-                    value: _armazenamento,
-                    decoration: const InputDecoration(
-                      labelText: 'Armazenamento',
-                      prefixIcon: Icon(Icons.storage),
+                if (ficha == null) ...[
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<String>(
+                      value: _armazenamento,
+                      decoration: const InputDecoration(
+                        labelText: 'Armazenamento',
+                        prefixIcon: Icon(Icons.storage),
+                      ),
+                      items: armOptions.map((opt) {
+                        return DropdownMenuItem<String>(
+                          value: opt,
+                          child: Text(opt),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _armazenamento = val;
+                          });
+                        }
+                      },
                     ),
-                    items: armOptions.map((opt) {
-                      return DropdownMenuItem<String>(
-                        value: opt,
-                        child: Text(opt),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _armazenamento = val;
-                        });
-                      }
-                    },
                   ),
-                ),
-                const SizedBox(width: 10),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   flex: 4,
                   child: TextFormField(
@@ -631,6 +686,19 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
               ],
             ),
             const SizedBox(height: 14),
+
+            if (ficha?.imei == null) ...[
+              TextFormField(
+                controller: _imeiController,
+                decoration: const InputDecoration(
+                  labelText: 'IMEI (opcional)',
+                  prefixIcon: Icon(Icons.qr_code),
+                ),
+                keyboardType: TextInputType.number,
+                validator: (v) => v == null || v.trim().isEmpty || lerImei(v) != null ? null : imeiInvalido,
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // CPF do Cliente
             Container(
@@ -850,6 +918,31 @@ class _CadastroOsPageState extends State<CadastroOsPage> {
   }
 }
 
+/// Pergunta antes de trocar o que foi digitado pelo cadastro que já usa o CPF:
+/// um número errado pode cair no cadastro de outra pessoa.
+Future<bool> usarCadastroExistente(BuildContext context, Cliente cliente) async {
+  final usar = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('CPF já cadastrado'),
+      content: Text(
+        'O CPF ${cliente.cpfFormatado} é de ${cliente.nome}, telefone ${cliente.telefone}.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Corrigir CPF', style: TextStyle(color: Colors.grey)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Abrir Cadastro'),
+        ),
+      ],
+    ),
+  );
+  return usar == true;
+}
+
 // Bottom Sheet customizada para busca e cadastro rápido de clientes
 class _SelectorClienteSheet extends StatefulWidget {
   final AppDatabase db;
@@ -932,14 +1025,14 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                   TextFormField(
                     controller: nomeController,
                     decoration: const InputDecoration(labelText: 'Nome Completo', prefixIcon: Icon(Icons.person)),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Nome é obrigatório' : null,
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: telefoneController,
                     decoration: const InputDecoration(labelText: 'Telefone', prefixIcon: Icon(Icons.phone)),
                     keyboardType: TextInputType.phone,
-                    validator: (v) => v == null || v.isEmpty ? 'Telefone é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Telefone é obrigatório' : null,
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
@@ -966,16 +1059,17 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                     cpf: drift.Value(cpfController.text.trim()),
                   );
                   try {
-                    final id = await widget.db.inserirCliente(novo);
+                    var cliente = await widget.db.buscarClientePorCpf(cpfController.text);
                     if (!context.mounted) return;
-                    final recemCriado = Cliente(
-                      id: id,
-                      nome: nomeController.text.trim(),
-                      telefone: telefoneController.text.trim(),
-                      cpf: cpfController.text.trim(),
-                    );
+                    if (cliente != null) {
+                      if (!await usarCadastroExistente(context, cliente)) return;
+                    } else {
+                      await widget.db.inserirCliente(novo);
+                      cliente = await widget.db.buscarClientePorCpf(cpfController.text);
+                    }
+                    if (!context.mounted) return;
                     Navigator.pop(context); // fecha dialog
-                    widget.onClienteSelecionado(recemCriado); // retorna e pré-seleciona!
+                    widget.onClienteSelecionado(cliente!); // retorna e pré-seleciona!
                   } catch (e) {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
+import '../regras/atendimento.dart';
 import '../regras/dinheiro.dart';
 import '../regras/identificacao.dart';
+import 'cadastro_os_page.dart';
 
 class ListaOrdensPage extends StatefulWidget {
   const ListaOrdensPage({super.key});
@@ -196,7 +198,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       labelText: 'Nome Completo',
                       prefixIcon: Icon(Icons.person),
                     ),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Nome é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -207,7 +209,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       hintText: '(DD) 9XXXX-XXXX',
                     ),
                     keyboardType: TextInputType.phone,
-                    validator: (v) => v == null || v.isEmpty ? 'Telefone é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Telefone é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -238,6 +240,14 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                     cpf: drift.Value(cpfController.text.trim()),
                   );
                   try {
+                    final existente = await _db.buscarClientePorCpf(cpfController.text);
+                    if (!context.mounted) return;
+                    if (existente != null) {
+                      if (!await usarCadastroExistente(context, existente) || !context.mounted) return;
+                      Navigator.pop(context);
+                      _mostrarHistoricoCliente(existente);
+                      return;
+                    }
                     await _db.inserirCliente(novoCliente);
                     if (!context.mounted) return;
                     Navigator.pop(context);
@@ -290,14 +300,14 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                   TextFormField(
                     controller: nomeController,
                     decoration: const InputDecoration(labelText: 'Nome Completo', prefixIcon: Icon(Icons.person)),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Nome é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: telefoneController,
                     decoration: const InputDecoration(labelText: 'Telefone', prefixIcon: Icon(Icons.phone)),
                     keyboardType: TextInputType.phone,
-                    validator: (v) => v == null || v.isEmpty ? 'Telefone é obrigatório' : null,
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Telefone é obrigatório' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -331,6 +341,9 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                     _mostrarMensagem('Cliente atualizado!');
                     _carregarClientes();
                     _carregarOrdens(); // Atualiza também ordens, pois o nome do cliente pode ter mudado
+                  } on RegraException catch (e) {
+                    if (!context.mounted) return;
+                    _avisarImpedimento(e.motivo);
                   } catch (e) {
                     if (!context.mounted) return;
                     _mostrarMensagem('Erro ao atualizar: $e');
@@ -350,25 +363,30 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     );
   }
 
+  // Em janela própria: com outra janela aberta, o aviso de rodapé ficaria atrás
+  void _avisarImpedimento(String motivo) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ação Impedida'),
+        content: Text(motivo),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Ok'),
+          )
+        ],
+      ),
+    );
+  }
+
   // Deleta o cliente (se não houver ordens vinculadas, ou confirma)
   void _excluirCliente(Cliente cliente) async {
     final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
     if (!mounted) return;
     if (ordens.isNotEmpty) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Ação Impedida'),
-          content: Text(
-            'Não é possível excluir o cliente ${cliente.nome} porque ele possui ${ordens.length} ordens de serviço ativas no histórico. Exclua as ordens de serviço primeiro.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Ok'),
-            )
-          ],
-        ),
+      _avisarImpedimento(
+        'Não é possível excluir o cliente ${cliente.nome} porque ele possui ${ordens.length} ordens de serviço ativas no histórico. Exclua as ordens de serviço primeiro.',
       );
       return;
     }

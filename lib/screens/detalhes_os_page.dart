@@ -20,6 +20,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
   List<Pagamento> _pagamentos = [];
   Aprovacao? _aprovacao; // Último valor que o cliente aprovou
   Aprovacao? _recusa; // Último valor que o cliente recusou
+  List<OrdemComCliente> _outrosConsertos = []; // Do mesmo aparelho
 
   SaldoOrdem get _saldo => calcularSaldo(_item!.ordem, _pagamentos);
 
@@ -71,8 +72,15 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
     try {
       // Busca ordens atualizadas
       final ordens = await _db.listarOrdensComCliente();
-      final atualizado = ordens.firstWhere((element) => element.ordem.id == _item!.ordem.id);
-      final id = atualizado.ordem.id;
+      final id = _item!.ordem.id;
+      final atualizado = ordens.where((o) => o.ordem.id == id).firstOrNull;
+      if (atualizado == null) {
+        // Dá para apagar esta OS pela lista de outros consertos do aparelho
+        if (!mounted) return;
+        _mostrarSnackBar('A Ordem #$id não existe mais.');
+        Navigator.pop(context, true);
+        return;
+      }
       final pagamentos = await _db.listarPagamentos(id);
       final aprovacao = await _db.ultimaResposta(id, aprovado: true);
       final recusa = await _db.ultimaResposta(id, aprovado: false);
@@ -86,6 +94,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
         _pagamentos = pagamentos;
         _aprovacao = aprovacao;
         _recusa = recusa;
+        _outrosConsertos = [
+          for (final o in ordens)
+            if (o.aparelho.id == atualizado.aparelho.id && o.ordem.id != id) o,
+        ];
         _carregando = false;
       });
     } catch (e) {
@@ -437,6 +449,12 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
                   _buildTechnicalInfoCard(),
                   const SizedBox(height: 16),
 
+                  // O que este mesmo aparelho já teve
+                  if (_outrosConsertos.isNotEmpty) ...[
+                    _buildOutrosConsertosCard(),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Gestão de Status (Ações do Técnico)
                   if (_item!.ordem.status != 'Concluído') _buildStatusActionsCard(statusColor),
                   const SizedBox(height: 16),
@@ -633,6 +651,10 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             // Marca/Modelo e Data
             _buildDetailRow('Aparelho:', _item!.nomeAparelho, isHighlight: true),
             const SizedBox(height: 8),
+            if (_item!.aparelho.imei != null) ...[
+              _buildDetailRow('IMEI:', _item!.aparelho.imei!),
+              const SizedBox(height: 8),
+            ],
             _buildDetailRow('CPF do Cliente:', _item!.cliente.cpfFormatado),
             const SizedBox(height: 8),
             _buildDetailRow(
@@ -724,6 +746,59 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildOutrosConsertosCard() {
+    return Card(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.history, color: Color(0xFF1565C0)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Outros Consertos deste Aparelho',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                  ),
+                ),
+              ],
+            ),
+            for (final outro in _outrosConsertos) _buildOutroConserto(outro),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutroConserto(OrdemComCliente outro) {
+    final ordem = outro.ordem;
+    final servico = ordem.servicoExecutado ?? '';
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      title: Text(
+        '#${ordem.id} • ${ordem.dataCurta} • ${ordem.status}',
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+      ),
+      subtitle: Text(
+        servico.isEmpty ? ordem.problemaRelatado : servico,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        await Navigator.pushNamed(context, '/detalhes-os', arguments: outro);
+        await _recarregarDados();
+      },
     );
   }
 

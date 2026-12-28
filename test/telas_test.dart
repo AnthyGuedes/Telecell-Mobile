@@ -45,24 +45,39 @@ void main() {
       tester.enterText(find.widgetWithText(TextFormField, campo), texto);
 
   /// Grava uma OS, ou um orçamento sem valor, direto no banco.
-  Future<int> gravar(String tipo, {int? centavos, String modelo = 'Modelo X'}) =>
+  Future<int> gravar(
+    String tipo, {
+    int? centavos,
+    String modelo = 'Modelo X',
+    String? imei,
+    String senha = '1234',
+    int? ficha,
+  }) =>
       db.inserirOrdem(
         OrdensServicoCompanion(
           tipoRegistro: Value(tipo),
           dataEntrada: Value(DateTime(2026, 12, 27)),
-          senhaDesbloqueio: const Value('1234'),
+          senhaDesbloqueio: Value(senha),
           deixouChip: const Value(true),
           problemaRelatado: const Value('Tela quebrada'),
           valorCentavos: Value(centavos),
           status: Value(tipo == 'OS' ? 'Em Manutenção' : 'Pendente'),
         ),
-        aparelho: AparelhosCompanion.insert(
-          clienteId: cliente,
-          modelo: modelo,
-          cor: 'Azul',
-          armazenamento: '64GB',
-        ),
+        aparelho: ficha != null
+            ? AparelhosCompanion(id: Value(ficha))
+            : AparelhosCompanion.insert(
+                clienteId: cliente,
+                modelo: modelo,
+                cor: 'Azul',
+                armazenamento: '64GB',
+                imei: Value(imei),
+              ),
       );
+
+  Future<OrdemComCliente> ler(int id) async =>
+      (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.id == id);
+
+  Future<List<Aparelho>> fichas() => db.select(db.aparelhos).get();
 
   group('cadastro', () {
     testWidgets('o tipo escolhido não volta sozinho', (tester) async {
@@ -103,23 +118,121 @@ void main() {
       expect(aprovacao!.valorCentavos, 125000);
     });
 
-    testWidgets('"Puxar Dados" traz o aparelho inteiro e usa a mesma ficha', (tester) async {
-      await gravar('OS', modelo: 'iPhone SE (2020)');
+    /// Abre um orçamento novo para o cliente de teste e escreve o problema.
+    Future<void> orcar(WidgetTester tester) async {
       final navegador = await abrirApp(tester);
       navegador.pushNamed('/cadastro-os', arguments: 'Orçamento');
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Selecionar Cliente...'));
       await tocar(tester, find.text('Cliente Teste'));
-      await tocar(tester, find.text('Puxar Dados'));
       await tester.enterText(find.byType(TextFormField).last, 'Não carrega');
+    }
+
+    Future<OrdemComCliente> ultima() async =>
+        (await db.listarOrdensComCliente()).first;
+
+    testWidgets('aparelho que já veio é escolhido na lista e mantém a ficha', (tester) async {
+      final ficha = (await ler(await gravar('OS', modelo: 'iPhone SE (2020)', senha: 'antiga'))).aparelho.id;
+      await gravar('OS', ficha: ficha);
+      await gravar('OS', modelo: 'Galaxy A54', senha: '9999');
+      await orcar(tester);
+
+      // Cada aparelho aparece uma vez, e sem escolher não dá para salvar.
+      expect(find.text('Galaxy A54 - Azul (64GB)'), findsOneWidget);
+      expect(find.text('iPhone SE (2020) - Azul (64GB)'), findsOneWidget);
+      expect(find.text('Ficha Técnica do Aparelho'), findsNothing);
+      await tocar(tester, find.text('Registrar Orçamento'));
+      expect(find.text('Escolha o aparelho ou toque em "Outro aparelho".'), findsOneWidget);
+      expect(await db.listarOrdensComCliente(), hasLength(3));
+
+      await tocar(tester, find.text('iPhone SE (2020) - Azul (64GB)'));
+      expect(find.text('Modelo (ex: iPhone 13)'), findsNothing);
       await tocar(tester, find.text('Registrar Orçamento'));
 
-      final nova = (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.tipoRegistro == 'Orçamento');
-      expect(nova.nomeAparelho, 'iPhone SE (2020) - Azul (64GB)');
-      expect(nova.ordem.senhaDesbloqueio, '1234');
+      final nova = await ultima();
+      expect(nova.aparelho.id, ficha);
+      expect(nova.ordem.senhaDesbloqueio, '1234'); // a da última vez
       expect((nova.ordem.deixouChip, nova.ordem.deixouCapinha), (true, false));
       expect(nova.ordem.problemaRelatado, 'Não carrega');
-      expect(await db.select(db.aparelhos).get(), hasLength(1));
+      expect(await fichas(), hasLength(2));
+    });
+
+    testWidgets('"Outro aparelho" não leva a senha do que tinha sido escolhido', (tester) async {
+      await gravar('OS');
+      await orcar(tester);
+      await tocar(tester, find.text('Modelo X - Azul (64GB)'));
+      expect(find.widgetWithText(TextFormField, '1234'), findsOneWidget);
+
+      await tocar(tester, find.text('Outro aparelho'));
+      expect(find.widgetWithText(TextFormField, '1234'), findsNothing);
+      await digitar(tester, 'Modelo (ex: iPhone 13)', 'Modelo Y');
+      await digitar(tester, 'Cor (ex: Azul, Preto)', 'Preto');
+      await digitar(tester, 'Senha Desbloqueio', '5678');
+      await tocar(tester, find.text('Registrar Orçamento'));
+
+      final nova = await ultima();
+      expect(nova.nomeAparelho, 'Modelo Y - Preto (128GB)');
+      expect(nova.ordem.senhaDesbloqueio, '5678');
+      expect(nova.ordem.deixouChip, isFalse);
+      expect(await fichas(), hasLength(2));
+    });
+
+    testWidgets('IMEI é opcional, precisa de 15 números e completa a ficha', (tester) async {
+      await gravar('OS');
+      await orcar(tester);
+      await tocar(tester, find.text('Modelo X - Azul (64GB)'));
+      await digitar(tester, 'IMEI (opcional)', '123');
+      await tocar(tester, find.text('Registrar Orçamento'));
+      expect(find.text('O IMEI tem 15 números'), findsOneWidget);
+
+      await digitar(tester, 'IMEI (opcional)', '00-000000-000000-1');
+      await tocar(tester, find.text('Registrar Orçamento'));
+      expect((await fichas()).single.imei, '000000000000001');
+      expect(await db.listarOrdensComCliente(), hasLength(2));
+    });
+
+    testWidgets('modelo já usado vira sugestão, e só entra se for tocado', (tester) async {
+      await gravar('OS', modelo: 'iPhone 13 Pro');
+      await orcar(tester);
+      await tocar(tester, find.text('Outro aparelho'));
+      await digitar(tester, 'Modelo (ex: iPhone 13)', 'iphone13');
+      await tester.pumpAndSettle();
+      expect(find.text('iPhone 13 Pro'), findsOneWidget);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'iphone13'), findsOneWidget);
+
+      await digitar(tester, 'Modelo (ex: iPhone 13)', 'IPHONE');
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('iPhone 13 Pro'));
+      await digitar(tester, 'Cor (ex: Azul, Preto)', 'Preto');
+      await digitar(tester, 'Senha Desbloqueio', '5678');
+      await tocar(tester, find.text('Registrar Orçamento'));
+      expect((await ultima()).nomeAparelho, 'iPhone 13 Pro - Preto (128GB)');
+    });
+
+    testWidgets('CPF repetido mostra de quem é e usa o cadastro que existe', (tester) async {
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/cadastro-os', arguments: 'OS');
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Selecionar Cliente...'));
+      await tocar(tester, find.text('Criar Novo'));
+      await digitar(tester, 'Nome Completo', 'Outro Nome');
+      await digitar(tester, 'Telefone', '55999990001');
+      await digitar(tester, 'CPF', '000.000.000-00');
+      await tocar(tester, find.text('Salvar e Selecionar'));
+      expect(find.textContaining('é de Cliente Teste, telefone 55999990000'), findsOneWidget);
+
+      // "Corrigir CPF" volta sem perder o que foi digitado.
+      await tocar(tester, find.text('Corrigir CPF'));
+      expect(find.widgetWithText(TextFormField, 'Outro Nome'), findsOneWidget);
+
+      await tocar(tester, find.text('Salvar e Selecionar'));
+      await tocar(tester, find.text('Abrir Cadastro'));
+      expect(find.text('Vincular Cliente'), findsNothing);
+      expect(find.text('Cliente Teste'), findsOneWidget);
+      expect((await db.listarClientes()).single.telefone, '55999990000');
     });
 
     testWidgets('valor que não dá para entender não é salvo', (tester) async {
@@ -155,6 +268,34 @@ void main() {
       expect(find.text('Ficha Técnica do Celular'), findsOneWidget);
     });
 
+    testWidgets('CPF repetido abre o histórico, e a edição não aceita o de outro', (tester) async {
+      await db.inserirCliente(ClientesCompanion.insert(
+          nome: 'Outra Pessoa', telefone: '55999990001', cpf: '11111111111'));
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 1});
+      await tester.pumpAndSettle();
+
+      await tocar(tester, find.byType(FloatingActionButton));
+      await digitar(tester, 'Nome Completo', '   ');
+      await digitar(tester, 'Telefone', '55999990002');
+      await digitar(tester, 'CPF', '00000000000');
+      await tocar(tester, find.text('Salvar'));
+      expect(find.text('Nome é obrigatório'), findsOneWidget);
+      await digitar(tester, 'Nome Completo', 'Mais Alguém');
+      await tocar(tester, find.text('Salvar'));
+      await tocar(tester, find.text('Abrir Cadastro'));
+      expect(find.text('CPF: 000.000.000-00 • Tel: 55999990000'), findsOneWidget);
+      expect(find.text('Nenhum serviço registrado para este cliente.'), findsOneWidget);
+      navegador.pop();
+      await tester.pumpAndSettle();
+
+      await tocar(tester, find.byTooltip('Editar dados').last); // Outra Pessoa
+      await digitar(tester, 'CPF', '000.000.000-00');
+      await tocar(tester, find.text('Salvar'));
+      expect(find.widgetWithText(AlertDialog, 'Este CPF já é de Cliente Teste.'), findsOneWidget);
+      expect((await db.listarClientes()).map((c) => c.cpf), ['00000000000', '11111111111']);
+    });
+
     bool marcado(WidgetTester tester, String status) => tester
         .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, status))
         .selected;
@@ -186,9 +327,6 @@ void main() {
   });
 
   group('tela da OS', () {
-    Future<OrdemComCliente> ler(int id) async =>
-        (await db.listarOrdensComCliente()).firstWhere((o) => o.ordem.id == id);
-
     /// Cria um orçamento pendente e abre a tela dele.
     Future<int> abrirOrcamento(WidgetTester tester) async {
       final id = await gravar('Orçamento');
@@ -254,6 +392,32 @@ void main() {
       // Entregue: os pagamentos aparecem, mas ninguém mexe neles.
       expect(find.textContaining('Crédito'), findsOneWidget);
       expect(find.byTooltip('Excluir pagamento'), findsNothing);
+    });
+
+    testWidgets('mostra o IMEI e os outros consertos do mesmo aparelho', (tester) async {
+      final antiga = await gravar('OS', centavos: 0, imei: '000000000000001');
+      final ficha = (await ler(antiga)).aparelho.id;
+      final nova = await gravar('Orçamento', ficha: ficha);
+      await gravar('OS', modelo: 'Modelo Y');
+      final navegador = await abrirApp(tester);
+      navegador.pushNamed('/detalhes-os', arguments: await ler(nova));
+      await tester.pumpAndSettle();
+
+      expect(find.text('000000000000001'), findsOneWidget);
+      expect(find.text('Outros Consertos deste Aparelho'), findsOneWidget);
+      expect(find.textContaining('• 27/12/2026 •'), findsOneWidget);
+      await tocar(tester, find.text('#$antiga • 27/12/2026 • Em Manutenção'));
+      expect(find.text('OS #$antiga'), findsOneWidget);
+
+      // Apagar a de baixo pela lista fecha também a tela dela.
+      await tocar(tester, find.textContaining('#$nova •'));
+      await tocar(tester, find.byTooltip('Excluir serviço'));
+      await tocar(tester, find.text('Excluir'));
+      expect(find.text('OS #$antiga'), findsOneWidget);
+      expect(find.text('Outros Consertos deste Aparelho'), findsNothing);
+      navegador.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Ficha Técnica do Celular'), findsNothing);
     });
 
     testWidgets('botão de status não pula a aprovação', (tester) async {

@@ -297,7 +297,10 @@ class AppDatabase extends _$AppDatabase {
       innerJoin(aparelhos, aparelhos.id.equalsExp(ordensServico.aparelhoId)),
       innerJoin(clientes, clientes.id.equalsExp(aparelhos.clienteId)),
     ])
-      ..orderBy([OrderingTerm.desc(ordensServico.dataEntrada)]);
+      ..orderBy([
+        OrderingTerm.desc(ordensServico.dataEntrada),
+        OrderingTerm.desc(ordensServico.id),
+      ]);
     if (clienteId != null) query.where(clientes.id.equals(clienteId));
 
     final rows = await query.get();
@@ -611,6 +614,13 @@ class OrdemComCliente {
 extension NomeDoAparelho on Aparelho {
   /// O aparelho em uma linha: "iPhone 13 - Azul (128GB)".
   String get nome => '$modelo - $cor ($armazenamento)';
+}
+
+extension DataDaOrdem on OrdemDeServico {
+  /// O dia da entrada: "27/12/2026".
+  String get dataCurta =>
+      '${dataEntrada.day.toString().padLeft(2, '0')}/'
+      '${dataEntrada.month.toString().padLeft(2, '0')}/${dataEntrada.year}';
 }
 
 extension CpfDoCliente on Cliente {
