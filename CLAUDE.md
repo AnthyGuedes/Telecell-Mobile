@@ -73,6 +73,9 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 28/12/2026 | Cópia diária depois das 18h; ficam as 30 mais novas em cada lugar; a senha da cópia tem 12 caracteres ou mais | Pega o dia de trabalho sem encher o disco, e a senha protege o arquivo fora da loja |
 | 28/12/2026 | As pastas e a senha da cópia só mudam no PC do servidor | De longe, daria para desviar as cópias |
 | 28/12/2026 | A fonte Roboto fica dentro do projeto | A página abre sem internet |
+| 28/12/2026 | No computador, menu fixo à esquerda | Tudo a um clique, de qualquer tela |
+| 28/12/2026 | No computador, a lista de OS e a OS aberta ficam lado a lado; a OS clicada fica travada para os outros | Vê a OS sem sair da lista |
+| 28/12/2026 | Celular e tablet ficam com o visual de antes, inclusive o tablet deitado | Quem já usa não precisa reaprender |
 
 ## 2. Modo TDAH
 
