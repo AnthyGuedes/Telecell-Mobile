@@ -14,20 +14,21 @@ O **Telecell Mobile** é um aplicativo mobile de alta performance desenvolvido e
 
 ### 1. 📊 Dashboard Estratégico (Visão Geral)
 * **Métricas em Tempo Real:** Indicadores visuais do volume total de serviços, divididos por status (*Pendentes*, *Em Manutenção*, *Aguardando Retirada* e *Concluídos*).
-* **Busca Inteligente Unificada:** Campo de busca em tempo real com filtro instantâneo por **Nome do Cliente**, **CPF**, **Modelo do Aparelho**, **IMEI** ou **ID da OS**.
+* **Busca Inteligente Unificada:** Campo de busca em tempo real com filtro instantâneo por **Nome do Cliente**, **CPF**, **Modelo do Aparelho** ou **ID da OS**.
 * **Navegação por Filtros:** Toque em qualquer card de métrica para filtrar a lista diretamente pela etapa selecionada.
 * **Ações Rápidas (Quick Actions):** Atalhos diretos para criação de nova OS, novo Orçamento, consulta de clientes, análise de estoque e Agente IA.
 
 ### 2. 📝 Gestão de Ordens de Serviço (OS) & Orçamentos (OC)
 * **Diferenciação de Registros:** Suporte nativo para emissão de Ordens de Serviço (OS) e Orçamentos Prévios (OC).
-* **Checklist Técnico de Entrada:** Verificação inicial de estado físico do aparelho (teste de Display, Touchscreen, registro de Senha de Desbloqueio e IMEI).
+* **Checklist Técnico de Entrada:** Verificação inicial de estado físico do aparelho (teste de Display e Touchscreen), Senha de Desbloqueio, acessórios deixados e IMEI, que é opcional.
 * **Fluxo de Status Dinâmico:** Acompanhamento do ciclo de vida do reparo:
-  $$\text{Aberta / Pendente} \longrightarrow \text{Em Manutenção} \longrightarrow \text{Aguardando Retirada} \longrightarrow \text{Concluído}$$
+  $$\text{Pendente} \longrightarrow \text{Em Manutenção} \longrightarrow \text{Aguardando Retirada} \longrightarrow \text{Concluído}$$
 * **Aprovação do Cliente:** O orçamento só sai de *Pendente* aprovado ou recusado. Aprovado, vira OS com o mesmo número; recusado, não é cobrado. Cobrar acima do aprovado exige nova aprovação.
 * **Pagamentos e Entrega:** Vários pagamentos por OS, em Pix, dinheiro, débito ou crédito. O aparelho só sai da loja quitado, e o faturamento soma o dinheiro recebido.
 
 ### 3. 👥 Gestão de Clientes
-* **Cadastro Integrado:** Vinculação automática ou cadastro rápido de clientes no momento da abertura da OS.
+* **Cadastro Integrado:** Vinculação automática ou cadastro rápido de clientes no momento da abertura da OS. Existe um cadastro por CPF: o repetido abre o que já existe.
+* **Ficha do Aparelho:** Modelo, cor, armazenamento e IMEI ficam em uma ficha. Quando o cliente volta, é só escolher o aparelho, e os consertos dele aparecem juntos.
 * **Histórico por Cliente:** Acompanhamento de todos os dispositivos deixados para manutenção por um determinado cliente.
 
 ### 4. 🧠 Módulo de Inteligência de Estoque (Análise Curva ABC)
@@ -79,9 +80,9 @@ Telecell-Mobile/
 │   │   └── analista_controller.dart # Controlador reativo do agente
 │   ├── database/            # Camada de Dados e ORM Drift
 │   │   ├── README.md        # Documentação dedicada do esquema de banco de dados
-│   │   ├── app_database.dart   # Tabelas (Clientes, OrdensServico, Aprovacoes, Pagamentos) e Queries
+│   │   ├── app_database.dart   # Tabelas (Clientes, Aparelhos, OrdensServico, Aprovacoes, Pagamentos) e Queries
 │   │   └── app_database.g.dart # Código gerado automaticamente pelo Drift
-│   ├── regras/              # Regras da loja: dinheiro, aprovação, pagamento e entrega
+│   ├── regras/              # Regras da loja: dinheiro, aprovação, pagamento, entrega e identificação
 │   ├── screens/             # Módulos de Interface com o Usuário (UI)
 │   │   ├── dashboard_page.dart            # Painel principal e métricas
 │   │   ├── cadastro_os_page.dart          # Formulário de criação/edição de OS e OC
@@ -115,26 +116,39 @@ O Drift converte a definição das entidades Dart para identificadores SQL em `s
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador único do cliente |
 | `nome` | `TEXT` | `NOT NULL` | Nome completo do cliente |
 | `telefone` | `TEXT` | `NOT NULL` | Telefone de contato / WhatsApp |
-| `cpf` | `TEXT` | `NOT NULL` | CPF do cliente |
+| `cpf` | `TEXT` | `NOT NULL UNIQUE` | CPF, só com números. Existe um cadastro por CPF |
 
-#### 2. Tabela `ordens_servico` (`OrdemDeServico`)
+#### 2. Tabela `aparelhos`
+A ficha de cada aparelho de um cliente. Todos os consertos do mesmo aparelho apontam para ela.
+
+| Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador da ficha |
+| `cliente_id` | `INTEGER` | `FOREIGN KEY -> clientes(id)` | Dono do aparelho |
+| `modelo` | `TEXT` | `NOT NULL` | Modelo (ex: *"iPhone 13"*). Maiúscula e espaço não criam outro: vale a primeira escrita |
+| `cor` | `TEXT` | `NOT NULL` | Cor do aparelho |
+| `armazenamento` | `TEXT` | `NOT NULL` | Ex: *"128GB"* |
+| `imei` | `TEXT` | `NULLABLE` | 15 números, opcional. Não se repete no mesmo cliente, mas pode em outro, porque o aparelho pode ser vendido |
+
+#### 3. Tabela `ordens_servico` (`OrdemDeServico`)
 | Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Número identificador da OS / Orçamento |
-| `cliente_id` | `INTEGER` | `FOREIGN KEY -> clientes(id)` | Chave Estrangeira apontando para o cliente |
+| `aparelho_id` | `INTEGER` | `FOREIGN KEY -> aparelhos(id)` | Aparelho atendido. O cliente é o dono dele |
 | `tipo_registro` | `TEXT` | `NOT NULL` | `"OS"` ou `"Orçamento"` (com cedilha) |
 | `data_entrada` | `INTEGER` | `NOT NULL` | Data/Hora armazenada em Unix Epoch (segundos) |
-| `marca_modelo` | `TEXT` | `NOT NULL` | Marca e modelo do aparelho (ex: *"Samsung Galaxy S21"*) |
-| `imei` | `TEXT` | `NOT NULL` | Código IMEI / Serial ou CPF de controle do registro |
 | `senha_desbloqueio` | `TEXT` | `NOT NULL` | Senha de acesso para realização de testes |
 | `check_display` | `INTEGER` | `DEFAULT 0` | Checklist: Display ok (0 = Não, 1 = Sim) |
 | `check_touch` | `INTEGER` | `DEFAULT 0` | Checklist: Touch ok (0 = Não, 1 = Sim) |
+| `deixou_chip` | `INTEGER` | `DEFAULT 0` | Deixou o chip na loja (0 = Não, 1 = Sim) |
+| `deixou_pelicula` | `INTEGER` | `DEFAULT 0` | Deixou com película (0 = Não, 1 = Sim) |
+| `deixou_capinha` | `INTEGER` | `DEFAULT 0` | Deixou com capinha (0 = Não, 1 = Sim) |
 | `problema_relatado` | `TEXT` | `NOT NULL` | Defeito relatado pelo cliente |
 | `servico_executado` | `TEXT` | `NULLABLE` | Detalhamento do reparo efetuado pelo técnico |
-| `valor` | `REAL` | `NULLABLE` | Valor total cobrado pelo serviço (R$) |
-| `status` | `TEXT` | `DEFAULT 'Aberta'` | Valores: `'Aberta'`, `'Pendente'`, `'Em Manutenção'`, `'Aguardando Retirada'`, `'Concluído'`, `'Concluída'` |
+| `valor_centavos` | `INTEGER` | `NULLABLE` | Preço do serviço, em centavos. Vazio enquanto o orçamento não tem preço |
+| `status` | `TEXT` | `NOT NULL` | `'Pendente'`, `'Em Manutenção'`, `'Aguardando Retirada'` ou `'Concluído'` |
 
-#### 3. Tabela `aprovacoes`
+#### 4. Tabela `aprovacoes`
 Cada resposta do cliente a um valor. Só recebe linhas novas, então guarda o histórico.
 
 | Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
@@ -147,7 +161,7 @@ Cada resposta do cliente a um valor. Só recebe linhas novas, então guarda o hi
 | `valor_centavos` | `INTEGER` | `NULLABLE` | Valor apresentado, em centavos |
 | `data_resposta` | `INTEGER` | `NOT NULL` | Data/Hora em Unix Epoch (segundos) |
 
-#### 4. Tabela `pagamentos`
+#### 5. Tabela `pagamentos`
 Dinheiro recebido. É a fonte do faturamento.
 
 | Coluna (SQL) | Tipo (SQLite) | Restrições | Descrição |
@@ -164,29 +178,39 @@ Dinheiro recebido. É a fonte do faturamento.
 
 ```mermaid
 erDiagram
-    CLIENTES ||--o{ ORDENS_SERVICO : "1 : N (possui)"
+    CLIENTES ||--o{ APARELHOS : "1 : N (possui)"
+    APARELHOS ||--|{ ORDENS_SERVICO : "1 : N (consertos)"
     ORDENS_SERVICO ||--o{ APROVACOES : "1 : N (respostas)"
     ORDENS_SERVICO ||--o{ PAGAMENTOS : "1 : N (recebidos)"
     CLIENTES {
         int id PK "Auto Increment"
         string nome "NotNull"
         string telefone "NotNull"
-        string cpf "NotNull"
+        string cpf UK "Só números"
+    }
+    APARELHOS {
+        int id PK "Auto Increment"
+        int cliente_id FK "Ref: clientes(id)"
+        string modelo "Ex: iPhone 13"
+        string cor "NotNull"
+        string armazenamento "Ex: 128GB"
+        string imei "15 números, opcional"
     }
     ORDENS_SERVICO {
         int id PK "Auto Increment"
-        int cliente_id FK "Ref: clientes(id)"
+        int aparelho_id FK "Ref: aparelhos(id)"
         string tipo_registro "OS | Orçamento"
         int data_entrada "Unix Epoch (segundos)"
-        string marca_modelo "Aparelho"
-        string imei "Identificador / Serial"
         string senha_desbloqueio "Acesso a testes"
         int check_display "0 = Falso | 1 = Verdadeiro"
         int check_touch "0 = Falso | 1 = Verdadeiro"
+        int deixou_chip "0 = Falso | 1 = Verdadeiro"
+        int deixou_pelicula "0 = Falso | 1 = Verdadeiro"
+        int deixou_capinha "0 = Falso | 1 = Verdadeiro"
         string problema_relatado "Sintomas"
         string servico_executado "Procedimento"
-        real valor "Valor final R$"
-        string status "Aberta | Pendente | Em Manutenção | Aguardando Retirada | Concluído"
+        int valor_centavos "Centavos"
+        string status "Pendente | Em Manutenção | Aguardando Retirada | Concluído"
     }
     APROVACOES {
         int id PK "Auto Increment"
@@ -211,9 +235,9 @@ erDiagram
 ### ⚡ Queries & Agregadores Notáveis
 
 - **Regras da Loja:** aprovar, recusar, receber e entregar são operações do `AppDatabase`. Cada uma relê a OS e grava na mesma transação, então uma tela desatualizada não desfaz o que outra gravou.
-- **Junções de Tabelas (Inner Join):** `listarOrdensComCliente()` realiza o `INNER JOIN` entre `ordens_servico` e `clientes`, mapeando o resultado para a classe auxiliar `OrdemComCliente`.
-- **Filtros Dinâmicos:** `buscarOrdens()` efetua buscas combinadas utilizando `LIKE '%termo%'` no nome do cliente e verificação exata de status.
-- **Agrupamento de BI (Curva ABC):** `obterVolumePorModelo()` executa uma query agregada (`selectOnly`) com `groupBy([marca_modelo])` e contagem `count()`, ordenando os modelos de maior demanda para o cálculo da Curva ABC.
+- **Entrada do Aparelho:** `inserirOrdem()` grava a OS e a ficha nova na mesma transação: ou entram as duas, ou nenhuma.
+- **Junções de Tabelas (Inner Join):** `listarOrdensComCliente()` junta `ordens_servico`, `aparelhos` e `clientes` na classe auxiliar `OrdemComCliente`. Com `clienteId`, traz só as OS de um cliente.
+- **Agrupamento de BI (Curva ABC):** `obterVolumePorModelo()` conta as OS por `aparelhos.modelo`, da maior demanda para a menor. Cor e armazenamento não separam o modelo.
 - **Segurança de Leitura (`SQLGuard`):** O módulo de IA executa queries arbitrárias geradas por SLM/Cloud via `customSelect()`, com validação rigorosa de comandos estritamente de leitura.
 
 ---

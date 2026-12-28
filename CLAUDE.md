@@ -10,7 +10,7 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 |---|---|---|
 | 1. Fazer instalar do zero, com a IA no aparelho em pausa | uma cópia limpa instala, passa nos testes e gera o app | 🟡 em revisão |
 | 2. Corrigir as regras que erram dinheiro e tipo de atendimento | cada regra tem um teste | 🟡 em revisão |
-| 3. Banco novo | as telas atuais funcionam com as tabelas novas | 🟡 em planejamento |
+| 3. Banco novo | as telas atuais funcionam com as tabelas novas | 🟡 em revisão |
 | 4. Servidor local, login e backup | dois aparelhos não se sobrescrevem | ⬜ |
 | 5. Telas para tablet e notebook | o painel cabe na tela, e atualizar a página não perde a OS | ⬜ |
 | 6. Estoque e IA | a definir | ⬜ |
@@ -45,6 +45,17 @@ Sistema de ordens de serviço (OS) e orçamentos para uma loja de assistência t
 | 27/12/2026 | CPF repetido abre o cadastro que já existe | Um cadastro por CPF, com o histórico junto |
 | 27/12/2026 | O modelo é digitado com sugestão dos já usados; maiúscula e espaço não criam outro modelo | A Curva ABC para de dividir o mesmo modelo |
 | 27/12/2026 | Garantia e prazo de entrega ficam para depois do banco novo | A etapa fica menor, e acrescentar depois é simples |
+| 27/12/2026 | O app abre vazio, em um arquivo de banco novo; o antigo fica no aparelho, sem ser lido nem apagado | O app é protótipo, sem dados reais |
+| 27/12/2026 | Cliente que volta: escolhe o aparelho na lista ou toca em "Outro aparelho" | Substitui o "Puxar Dados", que só via a última OS |
+| 27/12/2026 | Modelo e cor de aparelho já cadastrado não mudam no cadastro da OS; só dá para completar o IMEI | A mesma ficha vale para todos os consertos |
+| 27/12/2026 | A senha fica guardada em cada OS também depois da entrega | Como já era |
+| 27/12/2026 | IMEI, se preenchido, tem 15 números, e pode se repetir em outro cliente | O aparelho pode ter sido vendido |
+| 27/12/2026 | A Curva ABC conta por modelo, juntando cores e memórias | Cor e memória dividiam o mesmo modelo |
+| 27/12/2026 | Apagar a única OS de um aparelho apaga também a ficha dele | Não sobra ficha sem conserto |
+
+**Desvio a confirmar** (escolha do Claude na etapa 3, sem me perguntar)
+
+- CPF repetido: antes de abrir o cadastro que já existe, a tela mostra de quem ele é e pergunta. Motivo: um número errado cairia no cadastro de outra pessoa.
 
 ## 2. Modo TDAH
 
@@ -123,12 +134,14 @@ Ideias e dúvidas que não travam a etapa atual, uma por linha.
 - Flutter: ficar no 3.32 ou subir para a versão atual, o que pede atualizar pelo menos o Gradle?
 - Enviar ou imprimir o orçamento: o art. 40 do CDC pede peça e mão de obra, condições de pagamento e datas. Com um valor só, escrever isso no campo do serviço?
 - Painel: mostrar quanto entrou no mês?
-- Lista e painel ainda escrevem "R$ 1250.00"; trocar por "R$ 1.250,00".
 - Devolução de parte do dinheiro: hoje é excluir o pagamento e lançar o valor certo, que fica com a data de hoje.
 - Lançar depois o que foi anotado no papel: a OS e o pagamento ficam com a data de hoje. Deixar informar a data certa?
-- Documentos que ainda falam de duas tabelas: `lib/database/README.md` e a linha 129 do guia da IA.
 - IA na nuvem: a trava de dados pessoais tem uma falha; corrigir antes de usar o Gemini.
-- Cadastro: "Puxar Dados" erra nomes com parênteses, como "iPhone SE (2020)".
+- Modelo: se a primeira escrita sair errada, ela vale para os próximos, e nenhuma tela corrige. Criar a correção da ficha?
+- CPF: hoje aceita qualquer número. Conferir se tem 11 números e se é válido?
+- Busca: procurar também pelo IMEI?
+- Aparelho que já tem uma OS aberta: avisar antes de abrir outra?
+- No navegador com leitor de tela ligado, tocar na sugestão de modelo abre a lista de armazenamento; conferir na etapa 5.
 - Quais etapas do conserto faltam? Ex.: aguardando peça, sem conserto, não retirado.
 - Garantia: quantos dias, e o retorno abre um atendimento ligado ao antigo?
 - Prazo: guardar a data prometida ao cliente?
