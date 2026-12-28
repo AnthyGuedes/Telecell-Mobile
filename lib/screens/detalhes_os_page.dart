@@ -57,7 +57,8 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
 
   void _preencherCampos(OrdemDeServico ordem) {
     final servico = ordem.servicoExecutado ?? '';
-    final valor = ordem.valor == null ? '' : formatarValor(centavosDeReais(ordem.valor!));
+    final centavos = ordem.valorCentavos;
+    final valor = centavos == null ? '' : formatarValor(centavos);
     _servicoController.text = servico;
     _valorController.text = valor;
     _propServicoController.text = servico;
@@ -318,7 +319,7 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             Text('Contato WhatsApp'),
           ],
         ),
-        content: Text('Abrindo conversa com ${_item!.cliente.nome} (${_item!.cliente.telefone})\n\nMensagem padrão: "Olá, sou da assistência Telecell. Sua ordem de serviço do aparelho ${_item!.ordem.marcaModelo} foi atualizada para: ${_item!.ordem.status}"'),
+        content: Text('Abrindo conversa com ${_item!.cliente.nome} (${_item!.cliente.telefone})\n\nMensagem padrão: "Olá, sou da assistência Telecell. Sua ordem de serviço do aparelho ${_item!.nomeAparelho} foi atualizada para: ${_item!.ordem.status}"'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar')),
         ],
@@ -657,9 +658,9 @@ class _DetalhesOsPageState extends State<DetalhesOsPage> {
             const SizedBox(height: 14),
             
             // Marca/Modelo e Data
-            _buildDetailRow('Aparelho:', _item!.ordem.marcaModelo, isHighlight: true),
+            _buildDetailRow('Aparelho:', _item!.nomeAparelho, isHighlight: true),
             const SizedBox(height: 8),
-            _buildDetailRow('CPF do Cliente:', _item!.ordem.imei),
+            _buildDetailRow('CPF do Cliente:', _item!.cliente.cpf),
             const SizedBox(height: 8),
             _buildDetailRow(
               'Senha de Desbloqueio:', 

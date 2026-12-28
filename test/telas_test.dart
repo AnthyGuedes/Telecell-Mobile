@@ -91,6 +91,41 @@ void main() {
   });
 
   group('lista', () {
+    testWidgets('lista, histórico e painel mostram aparelho, CPF e valor', (tester) async {
+      await db.inserirOrdem(OrdensServicoCompanion.insert(
+        clienteId: cliente,
+        tipoRegistro: 'OS',
+        dataEntrada: DateTime(2026, 12, 27),
+        marcaModelo: 'Modelo X - Azul (128GB)',
+        imei: '',
+        senhaDesbloqueio: '1234',
+        problemaRelatado: 'Tela quebrada',
+        valor: const Value(1250),
+        status: const Value('Em Manutenção'),
+      ));
+      void confere({int cpfs = 1}) {
+        expect(find.text('Modelo X - Azul (128GB)'), findsOneWidget);
+        expect(find.text('CPF: 00000000000'), findsNWidgets(cpfs));
+        expect(find.text('R\$ 1.250,00'), findsOneWidget);
+      }
+
+      final navegador = await abrirApp(tester);
+      await tester.enterText(find.byType(TextField), 'azul');
+      await tester.pumpAndSettle();
+      confere();
+
+      navegador.pushNamed('/lista-ordens', arguments: {'tabIndex': 0});
+      await tester.pumpAndSettle();
+      confere();
+
+      tester.widget<TabBar>(find.byType(TabBar)).controller!.index = 1;
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Cliente Teste'));
+      confere(cpfs: 2); // o histórico abre por cima da lista de clientes
+      await tocar(tester, find.text('Modelo X - Azul (128GB)'));
+      expect(find.text('Ficha Técnica do Celular'), findsOneWidget);
+    });
+
     bool marcado(WidgetTester tester, String status) => tester
         .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, status))
         .selected;

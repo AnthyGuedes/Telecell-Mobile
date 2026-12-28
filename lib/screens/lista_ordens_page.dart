@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' as drift;
 import '../database/app_database.dart';
+import '../regras/dinheiro.dart';
 
 class ListaOrdensPage extends StatefulWidget {
   const ListaOrdensPage({super.key});
@@ -111,8 +112,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
         final matchBusca = query.isEmpty ||
             item.cliente.nome.toLowerCase().contains(query) ||
             item.cliente.cpf.toLowerCase().contains(query) ||
-            item.ordem.imei.toLowerCase().contains(query) ||
-            item.ordem.marcaModelo.toLowerCase().contains(query) ||
+            item.nomeAparelho.toLowerCase().contains(query) ||
             '#${item.ordem.id}' == query ||
             item.ordem.id.toString() == query;
 
@@ -409,7 +409,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
     });
     
     try {
-      final ordens = await _db.listarOrdensPorCliente(cliente.id);
+      final ordens = await _db.listarOrdensComCliente(clienteId: cliente.id);
       if (!mounted) return;
       setState(() {
         _carregandoClientes = false;
@@ -512,7 +512,8 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           itemCount: ordens.length,
                           itemBuilder: (context, index) {
-                            final ordem = ordens[index];
+                            final item = ordens[index];
+                            final ordem = item.ordem;
                             
                             Color statusColor;
                             switch (ordem.status.toLowerCase()) {
@@ -544,12 +545,12 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                                title: Text(ordem.marcaModelo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                title: Text(item.nomeAparelho, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const SizedBox(height: 4),
-                                    Text('CPF: ${ordem.imei}', style: const TextStyle(fontSize: 12)),
+                                    Text('CPF: ${cliente.cpf}', style: const TextStyle(fontSize: 12)),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Entrada: ${ordem.dataEntrada.day.toString().padLeft(2, '0')}/${ordem.dataEntrada.month.toString().padLeft(2, '0')}/${ordem.dataEntrada.year}',
@@ -568,7 +569,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      ordem.valor != null ? 'R\$ ${ordem.valor!.toStringAsFixed(2)}' : 'Orçamento',
+                                      ordem.valorCentavos != null ? formatarReais(ordem.valorCentavos!) : 'Orçamento',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
@@ -582,7 +583,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                                   Navigator.pushNamed(
                                     context, 
                                     '/detalhes-os', 
-                                    arguments: OrdemComCliente(ordem: ordem, cliente: cliente),
+                                    arguments: item,
                                   ).then((_) {
                                     _carregarOrdens();
                                     _carregarClientes();
@@ -899,7 +900,7 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
               ),
               const SizedBox(height: 12),
               Text(
-                item.ordem.marcaModelo,
+                item.nomeAparelho,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
               ),
               const SizedBox(height: 6),
@@ -922,18 +923,18 @@ class _ListaOrdensPageState extends State<ListaOrdensPage> with SingleTickerProv
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.ordem.imei}',
+                        'CPF: ${item.cliente.cpf}',
                         style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                       ),
                     ],
                   ),
                   Text(
-                    item.ordem.valor != null ? 'R\$ ${item.ordem.valor!.toStringAsFixed(2)}' : 'A definir',
+                    item.ordem.valorCentavos != null ? formatarReais(item.ordem.valorCentavos!) : 'A definir',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: item.ordem.valor != null ? const Color(0xFF2C3E50) : Colors.grey[400],
-                      fontStyle: item.ordem.valor != null ? FontStyle.normal : FontStyle.italic,
+                      color: item.ordem.valorCentavos != null ? const Color(0xFF2C3E50) : Colors.grey[400],
+                      fontStyle: item.ordem.valorCentavos != null ? FontStyle.normal : FontStyle.italic,
                     ),
                   ),
                 ],

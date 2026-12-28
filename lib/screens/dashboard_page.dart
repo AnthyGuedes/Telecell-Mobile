@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../database/app_database.dart';
+import '../regras/dinheiro.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -66,11 +67,10 @@ class _DashboardPageState extends State<DashboardPage> {
         final nomeMatch = item.cliente.nome.toLowerCase().contains(lowerQuery);
         final cpfMatch = item.cliente.cpf.replaceAll(RegExp(r'\D'), '').contains(lowerQuery) || 
                          item.cliente.cpf.toLowerCase().contains(lowerQuery);
-        final cpfOsMatch = item.ordem.imei.toLowerCase().contains(lowerQuery);
-        final modeloMatch = item.ordem.marcaModelo.toLowerCase().contains(lowerQuery);
+        final modeloMatch = item.nomeAparelho.toLowerCase().contains(lowerQuery);
         final idMatch = item.ordem.id.toString() == lowerQuery || '#${item.ordem.id}' == lowerQuery;
         
-        return nomeMatch || cpfMatch || cpfOsMatch || modeloMatch || idMatch;
+        return nomeMatch || cpfMatch || modeloMatch || idMatch;
       }).toList();
 
       // Ordenação alfabética pelo nome do cliente (A-Z)
@@ -661,7 +661,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                item.ordem.marcaModelo,
+                item.nomeAparelho,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -691,7 +691,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       const Icon(Icons.settings_cell, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
                       Text(
-                        'CPF: ${item.ordem.imei}',
+                        'CPF: ${item.cliente.cpf}',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey[500],
@@ -699,9 +699,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                     ],
                   ),
-                  if (item.ordem.valor != null)
+                  if (item.ordem.valorCentavos != null)
                     Text(
-                      'R\$ ${item.ordem.valor!.toStringAsFixed(2)}',
+                      formatarReais(item.ordem.valorCentavos!),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

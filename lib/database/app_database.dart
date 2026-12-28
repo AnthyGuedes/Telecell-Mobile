@@ -178,12 +178,14 @@ class AppDatabase extends _$AppDatabase {
   // ORDENS DE SERVIÇO — QUERIES COM JOIN
   // ---------------------------------------------------------------------------
 
-  /// Retorna todas as OS com os dados do cliente (JOIN Clientes).
-  Future<List<OrdemComCliente>> listarOrdensComCliente() async {
+  /// Retorna as OS com os dados do cliente (JOIN Clientes), da mais nova para
+  /// a mais antiga. Com [clienteId], só as dele.
+  Future<List<OrdemComCliente>> listarOrdensComCliente({int? clienteId}) async {
     final query = select(ordensServico).join([
       innerJoin(clientes, clientes.id.equalsExp(ordensServico.clienteId)),
     ])
       ..orderBy([OrderingTerm.desc(ordensServico.dataEntrada)]);
+    if (clienteId != null) query.where(clientes.id.equals(clienteId));
 
     final rows = await query.get();
     return rows
@@ -516,12 +518,20 @@ class OrdemComCliente {
   final Cliente cliente;
 
   OrdemComCliente({required this.ordem, required this.cliente});
+
+  /// O aparelho em uma linha: "iPhone 13 - Azul (128GB)".
+  String get nomeAparelho => ordem.marcaModelo;
+}
+
+extension ValorEmCentavos on OrdemDeServico {
+  /// Vazio enquanto o orçamento não tem preço.
+  int? get valorCentavos => valor == null ? null : centavosDeReais(valor!);
 }
 
 /// Quanto a OS custa e quanto já foi pago.
 SaldoOrdem calcularSaldo(OrdemDeServico ordem, List<Pagamento> pagamentos) =>
     SaldoOrdem(
-      totalCentavos: centavosDeReais(ordem.valor ?? 0),
+      totalCentavos: ordem.valorCentavos ?? 0,
       pagoCentavos: pagamentos.fold(0, (soma, p) => soma + p.valorCentavos),
     );
 
